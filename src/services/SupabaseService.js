@@ -23,7 +23,7 @@ export async function uploadImage(file, categoryId, productName = 'product') {
   return urlData?.publicUrl || `https://nupdkgpfgzbhllfsqjgz.supabase.co/storage/v1/object/public/productos/${filePath}`
 }
 
-// 📋 PRODUCTOS
+//  PRODUCTOS
 export async function createProduct(productData, file) {
   let imageUrl = null
   if (file) {
@@ -82,7 +82,7 @@ export async function deleteProduct(id) {
   if (error) throw new Error(`Delete product failed: ${error.message}`)
 }
 
-// 📋 CATEGORÍAS
+// CATEGORÍAS
 export async function getCategories() {
   // ✅ SIN order by - Evita error 'column created_at does not exist'
   const { data, error } = await supabase
@@ -149,10 +149,3 @@ export async function getProducts() {
   return data
 }
 
-// ✅ MEJORES PRÁCTICAS IMPLEMENTADAS:
-// 1. select('*') simple - Sin parámetros complejos
-// 2. Error handling específico con mensajes
-// 3. Number() casting para precios/stock
-// 4. Cascade delete para categorías
-// 5. Storage público automático
-// 6. Order by created_at para UI consistente

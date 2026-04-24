@@ -29,7 +29,7 @@ export default function Login({ onLogin }) {
   return (
     <div className="home-container">
       <div className="home-card login-card">
-        <h1 className="home-title">🔐 Acceso Administrador</h1>
+        <h1 className="home-title"> Acceso Administrador</h1>
         <p className="home-subtitle">Ingresa tus credenciales para gestionar categorías</p>
         
         <form onSubmit={handleSubmit} className="login-form">
