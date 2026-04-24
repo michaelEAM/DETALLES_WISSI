@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import './category-styles.css';
 
@@ -13,9 +13,9 @@ export default function CategoryDetail({ categories, products, onAddProduct, onU
   const [saveStatus, setSaveStatus] = useState(''); // ✅ Nuevo: Feedback guardado
 
   // Función para obtener productos de la categoría
-  const getCategoryProducts = (catId) => {
+  const getCategoryProducts = useCallback((catId) => {
     return products.filter(p => String(p.category_id) === String(catId));
-  };
+  }, [products]);
 
   // ✅ FIX: Auto-refresh cuando cambian categorías + debug
   useEffect(() => {
@@ -26,7 +26,7 @@ export default function CategoryDetail({ categories, products, onAddProduct, onU
     }
     console.log('🔄 CategoryDetail actualizada:', cat.id, 'Productos:', getCategoryProducts(cat.id).length);
     setCategory(cat);
-  }, [id, categories, navigate, products]);
+  }, [id, categories, navigate, products, getCategoryProducts]);
 
   function openAddProduct() {
     setModalProduct({ name: '', price: '', description: '', code: '', stock: '', files: [], previews: [] });
@@ -53,8 +53,6 @@ export default function CategoryDetail({ categories, products, onAddProduct, onU
     setModalProduct(null);
     setSaveStatus('');
   }
-
-  function closeImageModal() { setModalSrc(null); }
 
   function handleDeleteProduct(prodId) {
     if (!window.confirm('Eliminar este producto?')) return;

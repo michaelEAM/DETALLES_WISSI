@@ -20,7 +20,7 @@ export async function uploadImage(file, categoryId, productName = 'product') {
   if (error) throw new Error(`Upload failed: ${error.message}`)
 
   const { data: urlData } = supabase.storage.from('productos').getPublicUrl(filePath)
-  return `https://nupdkgpfgzbhllfsqjgz.supabase.co/storage/v1/object/public/productos/${filePath}`
+  return urlData?.publicUrl || `https://nupdkgpfgzbhllfsqjgz.supabase.co/storage/v1/object/public/productos/${filePath}`
 }
 
 // 📋 PRODUCTOS
