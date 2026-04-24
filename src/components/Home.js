@@ -9,7 +9,7 @@ export default function Home() {
     <div className="home-container">
       <div className="home-card">
         <h1 className="home-title">DETALLES WISSI</h1>
-        <p className="home-subtitle">Bienvenido al sistema de gestión de productos</p>
+        <p className="home-subtitle">Sistema de gestión de productos</p>
         
         <div className="home-buttons">
           <button 
