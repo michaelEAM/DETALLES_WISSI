@@ -86,16 +86,7 @@ const ProductList = memo(function ProductList({ products = [], categories = [], 
                 <span><strong>Categoría:</strong> {categories.find(c => c.id === product.category_id)?.name || categories.find(c => c.id === product.id_categoria)?.name || categories.find(c => c.id === product.category)?.name || product.category_id || 'N/A'}</span>
               </div>
 
-              {(product.image_url || product.imagenUrl) && (
-                <div className="thumbs">
-                  <img
-                    src={product.image_url || product.imagenUrl}
-                    alt={`${product.nombre || product.name} miniatura`}
-                    className="thumb clickable"
-                    onClick={() => openModal(product.image_url || product.imagenUrl)}
-                  />
-                </div>
-              )}
+              
             </div>
           </article>
         ))}
