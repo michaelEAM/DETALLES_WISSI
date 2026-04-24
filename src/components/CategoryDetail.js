@@ -1,5 +1,6 @@
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
+import CameraCapture from './CameraCapture';
 import './category-styles.css';
 
 export default function CategoryDetail({ categories, products, onAddProduct, onUpdateProduct, onDeleteProduct, onDeleteCategory }) {
@@ -11,6 +12,8 @@ export default function CategoryDetail({ categories, products, onAddProduct, onU
   const [modalSrc, setModalSrc] = useState(null);
   const [query, setQuery] = useState('');
   const [saveStatus, setSaveStatus] = useState(''); // ✅ Nuevo: Feedback guardado
+  const [cameraOpen, setCameraOpen] = useState(false);
+  const fileInputRef = useRef(null);
 
   // Función para obtener productos de la categoría
   const getCategoryProducts = useCallback((catId) => {
@@ -73,6 +76,15 @@ export default function CategoryDetail({ categories, products, onAddProduct, onU
       r.onload = e => setModalProduct(prev => ({ ...prev, previews: [...prev.previews, e.target.result] }));
       r.readAsDataURL(file);
     });
+  }
+
+  function handleCameraCapture(file) {
+    if (!file) return;
+    const arr = [file];
+    setModalProduct(prev => ({ ...prev, files: arr }));
+    const r = new FileReader();
+    r.onload = e => setModalProduct(prev => ({ ...prev, previews: [...prev.previews, e.target.result] }));
+    r.readAsDataURL(file);
   }
 
   // ✅ FIX: Await + feedback + auto-refresh trigger
@@ -263,7 +275,16 @@ export default function CategoryDetail({ categories, products, onAddProduct, onU
               <textarea value={modalProduct.description} onChange={e => setModalProduct(prev => ({ ...prev, description: e.target.value }))} />
 
               <label>Imágenes</label>
-              <input type="file" accept="image/*" multiple onChange={e => handleFileChange(e.target.files)} />
+              <div className="image-input-group">
+                <button type="button" className="btn-image-select" onClick={() => fileInputRef.current.click()}>
+                  📁 Elegir archivo
+                </button>
+                <button type="button" className="btn-image-camera" onClick={() => setCameraOpen(true)}>
+                  📷 Tomar foto
+                </button>
+              </div>
+              <input ref={fileInputRef} type="file" accept="image/*" style={{display:'none'}} onChange={e => handleFileChange(e.target.files)} />
+              <CameraCapture isOpen={cameraOpen} onCapture={handleCameraCapture} onClose={() => setCameraOpen(false)} />
               <div className="preview-list">
                 {modalProduct.previews?.map((src, i) => (
                   <div className="preview-item" key={i}>

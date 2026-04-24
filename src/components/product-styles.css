@@ -219,3 +219,96 @@
   text-align: center;
   color: #555;
 }
+
+/* Grupo de botones para imagen (galería / cámara) */
+.image-input-group {
+  display: flex;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+}
+
+.btn-image-select,
+.btn-image-camera {
+  flex: 1 1 120px;
+  padding: 0.55rem 0.75rem;
+  border: 1px solid #ddd;
+  border-radius: 8px;
+  background: #fff;
+  cursor: pointer;
+  font-size: 0.95rem;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.35rem;
+  transition: background 0.15s, border-color 0.15s;
+}
+
+.btn-image-select:hover {
+  background: #f3f4f6;
+  border-color: #9ca3af;
+}
+
+.btn-image-camera:hover {
+  background: #eef2ff;
+  border-color: #6366f1;
+}
+
+/* Modal de cámara */
+.camera-modal {
+  position: fixed;
+  inset: 0;
+  background: rgba(0,0,0,0.9);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 1300;
+  padding: 1rem;
+}
+
+.camera-modal-content {
+  position: relative;
+  background: #111;
+  border-radius: 12px;
+  padding: 1rem;
+  max-width: 100%;
+  width: 520px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.75rem;
+}
+
+.camera-video {
+  width: 100%;
+  max-height: 70vh;
+  border-radius: 8px;
+  background: #000;
+  object-fit: cover;
+}
+
+.camera-actions {
+  display: flex;
+  justify-content: center;
+  padding: 0.5rem 0;
+}
+
+.btn-capture {
+  width: 64px;
+  height: 64px;
+  border-radius: 50%;
+  border: 4px solid #fff;
+  background: #ef4444;
+  cursor: pointer;
+  box-shadow: 0 4px 14px rgba(0,0,0,0.5);
+  transition: transform 0.1s;
+}
+
+.btn-capture:active {
+  transform: scale(0.92);
+}
+
+.camera-error {
+  color: #ff6b6b;
+  padding: 1rem;
+  text-align: center;
+}

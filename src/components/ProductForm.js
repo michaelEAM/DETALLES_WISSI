@@ -1,6 +1,8 @@
-import React, { useState, useEffect } from 'react';
+
+import React, { useState, useEffect, useRef } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { createProduct } from '../services/SupabaseService';
+import CameraCapture from './CameraCapture';
 import './product-styles.css';
 
 export default function ProductForm({ onAdd, categories }) {
@@ -14,6 +16,8 @@ export default function ProductForm({ onAdd, categories }) {
   const [category, setCategory] = useState(idCategoria || '');
   const [files, setFiles] = useState([]); // array of File objects (limited to 1)
   const [previews, setPreviews] = useState([]); // array of dataURLs for preview (limited to 1)
+  const [cameraOpen, setCameraOpen] = useState(false);
+  const fileInputRef = useRef(null);
 
   // Set default category when categories load
   useEffect(() => {
@@ -36,7 +40,17 @@ export default function ProductForm({ onAdd, categories }) {
     setFiles([file]);
   }
 
-function removeImage() {
+  function handleCameraCapture(file) {
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = ev => {
+      setPreviews([ev.target.result]);
+    };
+    reader.readAsDataURL(file);
+    setFiles([file]);
+  }
+
+  function removeImage() {
     setFiles([]);
     setPreviews([]);
   }
@@ -114,7 +128,16 @@ function removeImage() {
 
       <div className="form-row">
         <label>Imágenes</label>
-        <input type="file" accept="image/*" multiple onChange={handleFiles} />
+        <div className="image-input-group">
+          <button type="button" className="btn-image-select" onClick={() => fileInputRef.current.click()}>
+            📁 Elegir archivo
+          </button>
+          <button type="button" className="btn-image-camera" onClick={() => setCameraOpen(true)}>
+            📷 Tomar foto
+          </button>
+        </div>
+        <input ref={fileInputRef} type="file" accept="image/*" style={{display:'none'}} onChange={handleFiles} />
+        <CameraCapture isOpen={cameraOpen} onCapture={handleCameraCapture} onClose={() => setCameraOpen(false)} />
         <div className="preview-list">
           {previews.map((src, i) => (
             <div key={i} className="preview-item">
