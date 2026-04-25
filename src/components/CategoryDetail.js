@@ -172,7 +172,7 @@ export default function CategoryDetail({ categories, products, onAddProduct, onU
       </div>
 
       <div className="detail-meta">
-        <p>🧺 Productos: <strong>{getCategoryProducts(id).length}</strong></p>
+        <p> Productos: <strong>{getCategoryProducts(id).length}</strong></p>
       </div>
 
       <div className="product-list-header">
@@ -186,7 +186,7 @@ export default function CategoryDetail({ categories, products, onAddProduct, onU
           {query && <button className="search-clear" onClick={() => setQuery('')}>✕</button>}
         </div>
         <div className="search-count">
-          📊 {filteredProducts.length} de {getCategoryProducts(id).length}
+           {filteredProducts.length} de {getCategoryProducts(id).length}
         </div>
       </div>
 
@@ -277,10 +277,10 @@ export default function CategoryDetail({ categories, products, onAddProduct, onU
               <label>Imágenes</label>
               <div className="image-input-group">
                 <button type="button" className="btn-image-select" onClick={() => fileInputRef.current.click()}>
-                  📁 Elegir archivo
+                   Elegir archivo
                 </button>
                 <button type="button" className="btn-image-camera" onClick={() => setCameraOpen(true)}>
-                  📷 Tomar foto
+                  Tomar foto
                 </button>
               </div>
               <input ref={fileInputRef} type="file" accept="image/*" style={{display:'none'}} onChange={e => handleFileChange(e.target.files)} />

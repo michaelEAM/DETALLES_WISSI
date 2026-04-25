@@ -42,7 +42,7 @@ export default function CategoryDashboard({ categories, products, onAddCategory,
   return (
     <div className="category-dashboard">
       <div className="category-header">
-        <h2>Dashboard de Categorías</h2>
+        <h2>Categorías</h2>
         <div className="category-actions">
           {!creating && <button className="btn-primary" onClick={() => setCreating(true)}>Agregar tipo de producto</button>}
         </div>
@@ -88,7 +88,7 @@ export default function CategoryDashboard({ categories, products, onAddCategory,
               <div className="products-preview">
                 {catProducts.length === 0 ? (
                   <div className="no-products">
-                    📦 Sin productos aún
+                    Sin productos aún
                   </div>
                 ) : (
                   <div className="product-previews">

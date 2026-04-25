@@ -130,10 +130,10 @@ export default function ProductForm({ onAdd, categories }) {
         <label>Imágenes</label>
         <div className="image-input-group">
           <button type="button" className="btn-image-select" onClick={() => fileInputRef.current.click()}>
-            📁 Elegir archivo
+             Elegir archivo
           </button>
           <button type="button" className="btn-image-camera" onClick={() => setCameraOpen(true)}>
-            📷 Tomar foto
+             Tomar foto
           </button>
         </div>
         <input ref={fileInputRef} type="file" accept="image/*" style={{display:'none'}} onChange={handleFiles} />
