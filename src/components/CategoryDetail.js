@@ -297,6 +297,19 @@ export default function CategoryDetail({ categories, products, onAddProduct, onU
                 <button className="btn-primary" type="submit">
                   {editingProduct ? 'Actualizar' : 'Agregar'} Producto
                 </button>
+                {editingProduct && (
+                  <button
+                    type="button"
+                    className="btn-delete-form"
+                    onClick={() => {
+                      if (!window.confirm(`¿Eliminar "${editingProduct.name || editingProduct.nombre}"?`)) return;
+                      handleDeleteProduct(editingProduct.id);
+                      closeProductModal();
+                    }}
+                  >
+                    🗑️ Eliminar producto
+                  </button>
+                )}
                 <button type="button" className="btn-secondary" onClick={closeProductModal}>Cancelar</button>
               </div>
             </form>
