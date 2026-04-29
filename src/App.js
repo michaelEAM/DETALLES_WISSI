@@ -124,7 +124,7 @@ function App() {
       
       const imagenFile = entries.imagen;
       if (imagenFile) {
-        const publicUrl = await SupabaseService.uploadImage(imagenFile, productData.categoriaId, productData.nombre);
+        const publicUrl = await SupabaseService.uploadImage(imagenFile, productData.category_id, productData.nombre);
         productData.image_url = publicUrl;
       }
       
