@@ -4,7 +4,6 @@ import { BrowserRouter as Router, Routes, Route, useNavigate, useLocation } from
 import Home from './components/Home';
 import Login from './components/Login';
 import ProductList from './components/ProductList';
-import ProductForm from './components/ProductForm';
 import CategoryDashboard from './components/CategoryDashboard';
 import CategoryDetail from './components/CategoryDetail';
 import * as SupabaseService from './services/SupabaseService';
@@ -214,7 +213,6 @@ function App() {
             } />
             <Route path="/categorias/:idCategoria/productos/nuevo" element={
               <ProtectedRoute isAuthenticated={isAuthenticated}>
-                <ProductForm onAdd={handleAdd} categories={categories} />
               </ProtectedRoute>
             } />
             

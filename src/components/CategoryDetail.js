@@ -2,6 +2,7 @@ import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import CameraCapture from './CameraCapture';
 import './category-styles.css';
+import BarcodeScanner from './BarcodeScanner';
 
 export default function CategoryDetail({ categories, products, onAddProduct, onUpdateProduct, onDeleteProduct, onDeleteCategory }) {
   const { id } = useParams();
@@ -13,6 +14,7 @@ export default function CategoryDetail({ categories, products, onAddProduct, onU
   const [query, setQuery] = useState('');
   const [saveStatus, setSaveStatus] = useState(''); // ✅ Nuevo: Feedback guardado
   const [cameraOpen, setCameraOpen] = useState(false);
+  const [scannerOpen, setScannerOpen] = useState(false);
   const fileInputRef = useRef(null);
 
   // Función para obtener productos de la categoría
@@ -265,9 +267,38 @@ export default function CategoryDetail({ categories, products, onAddProduct, onU
               <label>Precio</label>
               <input type="number" step="0.01" min="0" value={modalProduct.price} onChange={e => setModalProduct(prev => ({ ...prev, price: e.target.value }))} />
 
-              <label>Código *</label>
-              <input required value={modalProduct.code} onChange={e => setModalProduct(prev => ({ ...prev, code: e.target.value }))} />
+             <label>Código *</label>
 
+<div style={{ display: 'flex', gap: '10px' }}>
+  <input
+    required
+    value={modalProduct.code}
+    onChange={e => setModalProduct(prev => ({
+      ...prev,
+      code: e.target.value
+    }))}
+  />
+
+  <button
+    type="button"
+    className="btn-primary"
+    onClick={() => setScannerOpen(true)}
+  >
+    Escanear
+  </button>
+</div>
+
+{scannerOpen && (
+  <BarcodeScanner
+    onScan={(barcode) => {
+      setModalProduct(prev => ({
+        ...prev,
+        code: barcode
+      }));
+      setScannerOpen(false);
+    }}
+  />
+)}
               <label>Stock</label>
               <input type="number" min="0" value={modalProduct.stock} onChange={e => setModalProduct(prev => ({ ...prev, stock: e.target.value }))} />
 
