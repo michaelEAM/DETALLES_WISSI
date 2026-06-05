@@ -15,17 +15,17 @@
 }
 
 .product-media {
-  min-height: 160px;
+  height: 280px;
   display: flex;
   align-items: center;
   justify-content: center;
-  background: linear-gradient(180deg, #f7f7f8, #ffffff);
+  background: #fff;
 }
 
 .product-main-img {
   width: 100%;
-  height: 160px;
-  object-fit: cover;
+  height: 100%;
+  object-fit: contain;
 }
 
 .product-placeholder {
