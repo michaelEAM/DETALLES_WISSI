@@ -31,7 +31,10 @@ export async function createProduct(productData, file) {
   }
 
   const uniqueCode = `${productData.codigo || 'P' + Date.now()}`.substring(0, 20);
+  const stockInicial = Number(productData.stock) || 0;
 
+  console.log('📝 DEBUG createProduct - Stock inicial:', stockInicial);
+  
   const { data, error } = await supabase
     .from('products')
     .insert([{
@@ -39,14 +42,35 @@ export async function createProduct(productData, file) {
       code: uniqueCode,
       description: productData.descripcion || '',
       price: Number(productData.precio) || 0,
-      stock: Number(productData.stock) || 0,
+      stock: stockInicial,
+      stock_bodega: stockInicial,
+      stock_tienda: 0,
       category_id: productData.category_id,
       image_url: imageUrl
     }])
-    .select()
+    .select('id, name, code, description, price, stock, stock_bodega, stock_tienda, category_id, image_url, created_at')
     .single()
 
   if (error) throw new Error(`Create product failed: ${error.message}`)
+  
+  console.log('✅ DEBUG createProduct - Datos guardados:', data);
+  
+  // 📝 Registrar movimiento de creación
+  try {
+    await registrarMovimiento({
+      producto_id: data.id,
+      tipo: 'CREACION',
+      cantidad: stockInicial,
+      stock_bodega_anterior: 0,
+      stock_bodega_nuevo: stockInicial,
+      stock_tienda_anterior: 0,
+      stock_tienda_nuevo: 0,
+      observaciones: `Producto creado con stock inicial de ${stockInicial} unidades`
+    });
+  } catch (movError) {
+    console.warn('⚠️ Movimiento no registrado:', movError.message);
+  }
+  
   return data
 }
 
@@ -134,7 +158,7 @@ async function deleteProductsByCategory(categoryId) {
 export async function getProductsByCategory(categoryId) {
   const { data, error } = await supabase
     .from('products')
-    .select('*')
+    .select('id, name, code, description, price, stock, stock_bodega, stock_tienda, category_id, image_url, created_at')
     .eq('category_id', categoryId)
   if (error) throw new Error(`Get products failed: ${error.message}`)
   return data
@@ -143,9 +167,190 @@ export async function getProductsByCategory(categoryId) {
 export async function getProducts() {
   const { data, error } = await supabase
     .from('products')
-    .select('*')
+    .select('id, name, code, description, price, stock, stock_bodega, stock_tienda, category_id, image_url, created_at')
     .order('created_at', { ascending: false })
   if (error) throw new Error(`Get products failed: ${error.message}`)
+  
+  console.log('📦 DEBUG getProducts - Primer producto:', data?.[0]);
   return data
+}
+
+// ============================================
+// 🛒 CARRITO Y VENTAS
+// ============================================
+
+/**
+ * Finalizar compra - Descuenta del stock_bodega e incrementa stock_tienda y registra movimiento
+ * @param {Array} cartItems - Array de {product_id, cantidad}
+ * @returns {Object} - Resultado de la transacción
+ */
+export async function finalizarCompra(cartItems) {
+  try {
+    const movimientos = [];
+    
+    for (const item of cartItems) {
+      // 1. Obtener producto actual
+      const { data: product, error: fetchError } = await supabase
+        .from('products')
+        .select('*')
+        .eq('id', item.product_id)
+        .single();
+      
+      if (fetchError) throw new Error(`Error obteniendo producto: ${fetchError.message}`);
+      
+      const stockBodegaAnterior = product.stock_bodega || 0;
+      const stockTiendaAnterior = product.stock_tienda || 0;
+      const stockAnterior = product.stock || 0;
+      
+      // Validar que hay stock suficiente en bodega
+      if (stockBodegaAnterior < item.cantidad) {
+        throw new Error(`Stock insuficiente para ${product.name}. Disponible: ${stockBodegaAnterior}`);
+      }
+      
+      // 2. Actualizar producto
+      // Venta: decrementa bodega, incrementa tienda, stock total se mantiene
+      const nuevoStockBodega = stockBodegaAnterior - item.cantidad;
+      const nuevoStockTienda = stockTiendaAnterior + item.cantidad;
+      const nuevoStock = (nuevoStockBodega + nuevoStockTienda); // Debería ser igual a stockAnterior
+      
+      const { error: updateError } = await supabase
+        .from('products')
+        .update({
+          stock_bodega: nuevoStockBodega,
+          stock_tienda: nuevoStockTienda,
+          stock: nuevoStock
+        })
+        .eq('id', item.product_id);
+      
+      if (updateError) throw new Error(`Error actualizando producto: ${updateError.message}`);
+      
+      // 3. Registrar movimiento
+      const { error: movError } = await supabase
+        .from('movimientos')
+        .insert([{
+          producto_id: item.product_id,
+          tipo: 'VENTA',
+          cantidad: item.cantidad,
+          stock_bodega_anterior: stockBodegaAnterior,
+          stock_bodega_nuevo: nuevoStockBodega,
+          stock_tienda_anterior: stockTiendaAnterior,
+          stock_tienda_nuevo: nuevoStockTienda,
+          observaciones: `Venta - ${item.cantidad} unidad(es)`,
+          fecha: new Date().toISOString()
+        }]);
+      
+      if (movError) throw new Error(`Error registrando movimiento: ${movError.message}`);
+      
+      movimientos.push({
+        product_id: item.product_id,
+        cantidadVendida: item.cantidad
+      });
+    }
+    
+    return {
+      success: true,
+      message: `Compra realizada exitosamente. ${cartItems.length} producto(s) vendido(s).`,
+      movimientos
+    };
+  } catch (error) {
+    console.error('❌ Error en finalizarCompra:', error);
+    throw error;
+  }
+}
+
+/**
+ * Trasladar inventario de bodega a tienda
+ * @param {string} productId - ID del producto
+ * @param {number} cantidad - Cantidad a trasladar
+ * @returns {Object} - Resultado del traslado
+ */
+export async function trasladarBodegaAtienda(productId, cantidad) {
+  try {
+    // 1. Obtener producto actual
+    const { data: product, error: fetchError } = await supabase
+      .from('products')
+      .select('*')
+      .eq('id', productId)
+      .single();
+    
+    if (fetchError) throw new Error(`Error obteniendo producto: ${fetchError.message}`);
+    
+    const stockBodegaAnterior = product.stock_bodega || 0;
+    const stockTiendaAnterior = product.stock_tienda || 0;
+    
+    // Validar stock en bodega
+    if (stockBodegaAnterior < cantidad) {
+      throw new Error(`Stock en bodega insuficiente. Disponible: ${stockBodegaAnterior}`);
+    }
+    
+    // 2. Actualizar inventarios
+    const nuevoStockBodega = stockBodegaAnterior - cantidad;
+    const nuevoStockTienda = stockTiendaAnterior + cantidad;
+    const nuevoStock = nuevoStockBodega + nuevoStockTienda; // El total no cambia
+    
+    const { error: updateError } = await supabase
+      .from('products')
+      .update({
+        stock_bodega: nuevoStockBodega,
+        stock_tienda: nuevoStockTienda,
+        stock: nuevoStock
+      })
+      .eq('id', productId);
+    
+    if (updateError) throw new Error(`Error actualizando producto: ${updateError.message}`);
+    
+    // 3. Registrar movimiento
+    const { error: movError } = await supabase
+      .from('movimientos')
+      .insert([{
+        producto_id: productId,
+        tipo: 'TRASLADO_BODEGA_TIENDA',
+        cantidad,
+        stock_bodega_anterior: stockBodegaAnterior,
+        stock_bodega_nuevo: nuevoStockBodega,
+        stock_tienda_anterior: stockTiendaAnterior,
+        stock_tienda_nuevo: nuevoStockTienda,
+        observaciones: `Traslado bodega → tienda - ${cantidad} unidad(es)`,
+        fecha: new Date().toISOString()
+      }]);
+    
+    if (movError) throw new Error(`Error registrando movimiento: ${movError.message}`);
+    
+    return {
+      success: true,
+      message: `Traslado realizado. ${cantidad} unidad(es) trasladadas a tienda.`,
+      nuevoStockBodega,
+      nuevoStockTienda
+    };
+  } catch (error) {
+    console.error('❌ Error en trasladarBodegaAtienda:', error);
+    throw error;
+  }
+}
+
+/**
+ * Registrar movimiento de producto (creación, ajuste manual, etc.)
+ * @param {Object} movimientoData - Datos del movimiento
+ * @returns {Object} - Movimiento registrado
+ */
+export async function registrarMovimiento(movimientoData) {
+  const { data, error } = await supabase
+    .from('movimientos')
+    .insert([{
+      producto_id: movimientoData.producto_id,
+      tipo: movimientoData.tipo || 'CREACION',
+      cantidad: movimientoData.cantidad || 0,
+      stock_bodega_anterior: movimientoData.stock_bodega_anterior || 0,
+      stock_bodega_nuevo: movimientoData.stock_bodega_nuevo || 0,
+      stock_tienda_anterior: movimientoData.stock_tienda_anterior || 0,
+      stock_tienda_nuevo: movimientoData.stock_tienda_nuevo || 0,
+      observaciones: movimientoData.observaciones || '',
+      fecha: new Date().toISOString()
+    }])
+    .select()
+    .single();
+  
+  if (error) throw new Error(`Registrar movimiento falló: ${error.message}`);
+  return data;
 }
 

@@ -6,6 +6,8 @@ import Login from './components/Login';
 import ProductList from './components/ProductList';
 import CategoryDashboard from './components/CategoryDashboard';
 import CategoryDetail from './components/CategoryDetail';
+import Cart from './components/Cart';
+import { CartProvider } from './contexts/CartContext';
 import * as SupabaseService from './services/SupabaseService';
 import DataNormalizer from './utils/DataNormalizer';
 
@@ -84,6 +86,16 @@ function App() {
 
   useEffect(() => {
     fetchData();
+  }, [fetchData]);
+
+  // 🛒 Escuchar evento de compra exitosa para recargar datos
+  useEffect(() => {
+    function handleCheckoutSuccess() {
+      console.log('✅ Compra exitosa, recargando productos...');
+      fetchData();
+    }
+    window.addEventListener('checkout-success', handleCheckoutSuccess);
+    return () => window.removeEventListener('checkout-success', handleCheckoutSuccess);
   }, [fetchData]);
 
   async function handleAdd(formData) {
@@ -187,42 +199,47 @@ function App() {
   }
 
   return (
-    <Router>
-      <div className="App app-container">
-        <main className="app-main">
-          <Routes>
-            {/* Vista principal */}
-            <Route path="/" element={<Home />} />
-            
-            {/*  Ver productos (público) */}
-            <Route path="/productos" element={<ProductList products={products} categories={categories} onDelete={handleDelete} />} />
-            
-            {/*  Login */}
-            <Route path="/login" element={<Login onLogin={handleLogin} />} />
-            
-            {/*  Rutas protegidas - solo para administradores */}
-            <Route path="/dashboard" element={
-              <ProtectedRoute isAuthenticated={isAuthenticated}>
-                <CategoryDashboard categories={categories} products={products} onAddCategory={handleAddCategory} onDeleteCategory={handleDeleteCategory} />
-              </ProtectedRoute>
-            } />
-            <Route path="/category/:id" element={
-              <ProtectedRoute isAuthenticated={isAuthenticated}>
-                <CategoryDetail categories={categories} products={currentCategoryProducts} onAddProduct={handleAdd} onUpdateProduct={handleUpdate} onDeleteProduct={handleDelete} onDeleteCategory={handleDeleteCategory} />
-              </ProtectedRoute>
-            } />
-            <Route path="/categorias/:idCategoria/productos/nuevo" element={
-              <ProtectedRoute isAuthenticated={isAuthenticated}>
-              </ProtectedRoute>
-            } />
-            
-            <Route path="*" element={<div style={{padding:20}}>Ruta no encontrada</div>} />
-          </Routes>
-        </main>
+    <CartProvider>
+      <Router>
+        <div className="App app-container">
+          <main className="app-main">
+            <Routes>
+              {/* Vista principal */}
+              <Route path="/" element={<Home />} />
+              
+              {/*  Ver productos (público) */}
+              <Route path="/productos" element={<ProductList products={products} categories={categories} />} />
+              
+              {/*  Login */}
+              <Route path="/login" element={<Login onLogin={handleLogin} />} />
+              
+              {/*  Rutas protegidas - solo para administradores */}
+              <Route path="/dashboard" element={
+                <ProtectedRoute isAuthenticated={isAuthenticated}>
+                  <CategoryDashboard categories={categories} products={products} onAddCategory={handleAddCategory} onDeleteCategory={handleDeleteCategory} />
+                </ProtectedRoute>
+              } />
+              <Route path="/category/:id" element={
+                <ProtectedRoute isAuthenticated={isAuthenticated}>
+                  <CategoryDetail categories={categories} products={currentCategoryProducts} onAddProduct={handleAdd} onUpdateProduct={handleUpdate} onDeleteProduct={handleDelete} onDeleteCategory={handleDeleteCategory} />
+                </ProtectedRoute>
+              } />
+              <Route path="/categorias/:idCategoria/productos/nuevo" element={
+                <ProtectedRoute isAuthenticated={isAuthenticated}>
+                </ProtectedRoute>
+              } />
+              
+              <Route path="*" element={<div style={{padding:20}}>Ruta no encontrada</div>} />
+            </Routes>
+          </main>
 
-        <footer className="app-footer">Detalles Wissi</footer>
-      </div>
-    </Router>
+          <footer className="app-footer">Detalles Wissi</footer>
+          
+          {/* 🛒 Carrito visible en todas las rutas */}
+          <Cart />
+        </div>
+      </Router>
+    </CartProvider>
   );
 }
 

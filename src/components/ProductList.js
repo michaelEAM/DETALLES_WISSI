@@ -1,9 +1,12 @@
 import React, { useEffect, useState, memo } from 'react';
+import { useCart } from '../contexts/CartContext';
 import './product-styles.css';
 
-const ProductList = memo(function ProductList({ products = [], categories = [], onDelete }) {
+const ProductList = memo(function ProductList({ products = [], categories = [] }) {
   const [modalSrc, setModalSrc] = useState(null);
   const [query, setQuery] = useState('');
+  const [messageCart, setMessageCart] = useState(null);
+  const { addToCart } = useCart();
 
   useEffect(() => {
     function onKey(e) {
@@ -12,6 +15,37 @@ const ProductList = memo(function ProductList({ products = [], categories = [], 
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
   }, []);
+
+  /**
+   * Manejar agregar producto al carrito
+   */
+  function handleAddToCart(product) {
+    try {
+      const stockBodega = product.stock_bodega || 0;
+      
+      if (stockBodega <= 0) {
+        setMessageCart({
+          type: 'error',
+          text: `${product.name || product.nombre} no tiene stock disponible`
+        });
+        setTimeout(() => setMessageCart(null), 3000);
+        return;
+      }
+
+      addToCart(product, 1);
+      setMessageCart({
+        type: 'success',
+        text: `✓ ${product.name || product.nombre} agregado al carrito`
+      });
+      setTimeout(() => setMessageCart(null), 2000);
+    } catch (error) {
+      setMessageCart({
+        type: 'error',
+        text: error.message
+      });
+      setTimeout(() => setMessageCart(null), 3000);
+    }
+  }
 
   function openModal(src) {
     setModalSrc(src);
@@ -35,6 +69,12 @@ const ProductList = memo(function ProductList({ products = [], categories = [], 
 
   return (
     <>
+      {messageCart && (
+        <div className={`product-list-message ${messageCart.type}`}>
+          {messageCart.text}
+        </div>
+      )}
+
       <div className="product-list-header">
         <div className="search-bar">
           <input
@@ -82,11 +122,17 @@ const ProductList = memo(function ProductList({ products = [], categories = [], 
               <div className="product-meta">
                 <span><strong>Código:</strong> {product.codigo || product.code || 'N/A'}</span>
                 <span><strong>Precio:</strong> ${product.precio || product.price || '0'}</span>
-                <span><strong>Stock:</strong> {product.cantidad || product.stock || '0'}</span>
+                <span><strong>Stock Bodega:</strong> {product.stock_bodega !== undefined ? product.stock_bodega : (product.cantidad || product.stock || '0')}</span>
                 <span><strong>Categoría:</strong> {categories.find(c => c.id === product.category_id)?.name || categories.find(c => c.id === product.id_categoria)?.name || categories.find(c => c.id === product.category)?.name || product.category_id || 'N/A'}</span>
               </div>
 
-              
+              <button
+                className={`btn-add-to-cart ${(product.stock_bodega || 0) <= 0 ? 'disabled' : ''}`}
+                onClick={() => handleAddToCart(product)}
+                disabled={(product.stock_bodega || 0) <= 0}
+              >
+                {(product.stock_bodega || 0) > 0 ? '🛒 Agregar al carrito' : 'Sin stock'}
+              </button>
             </div>
           </article>
         ))}
