@@ -16,15 +16,23 @@ export default function Home() {
             className="home-btn home-btn-products" 
             onClick={() => navigate('/productos')}
           >
-            <span className="home-btn-icon"></span>
+            <span className="home-btn-icon">📦</span>
             <span className="home-btn-text">Mostrar Productos</span>
+          </button>
+
+          <button 
+            className="home-btn home-btn-caja" 
+            onClick={() => navigate('/caja')}
+          >
+            <span className="home-btn-icon">🛒</span>
+            <span className="home-btn-text">Caja Registradora</span>
           </button>
           
           <button 
             className="home-btn home-btn-login" 
             onClick={() => navigate('/login')}
           >
-            <span className="home-btn-icon"></span>
+            <span className="home-btn-icon">🔐</span>
             <span className="home-btn-text">Login</span>
           </button>
         </div>

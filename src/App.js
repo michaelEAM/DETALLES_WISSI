@@ -7,6 +7,7 @@ import ProductList from './components/ProductList';
 import CategoryDashboard from './components/CategoryDashboard';
 import CategoryDetail from './components/CategoryDetail';
 import Cart from './components/Cart';
+import CajaRegistradora from './components/CajaRegistradora';
 import { CartProvider } from './contexts/CartContext';
 import * as SupabaseService from './services/SupabaseService';
 import DataNormalizer from './utils/DataNormalizer';
@@ -210,6 +211,9 @@ function App() {
               {/*  Ver productos (público) */}
               <Route path="/productos" element={<ProductList products={products} categories={categories} />} />
               
+              {/*  Caja Registradora (público) */}
+              <Route path="/caja" element={<CajaRegistradora products={products} />} />
+              
               {/*  Login */}
               <Route path="/login" element={<Login onLogin={handleLogin} />} />
               
@@ -234,9 +238,6 @@ function App() {
           </main>
 
           <footer className="app-footer">Detalles Wissi</footer>
-          
-          {/* 🛒 Carrito visible en todas las rutas */}
-          <Cart />
         </div>
       </Router>
     </CartProvider>

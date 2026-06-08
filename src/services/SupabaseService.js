@@ -354,3 +354,119 @@ export async function registrarMovimiento(movimientoData) {
   return data;
 }
 
+/**
+ * Finalizar venta en Caja Registradora
+ * Solo decrementa stock_tienda (venta desde tienda)
+ * @param {Array} cartItems - Array de items con {id, name, price, cantidad}
+ * @returns {Object} - Datos de la venta realizada
+ */
+export async function finalizarVentaCaja(cartItems) {
+  try {
+    const now = new Date();
+    const numeroFactura = `FAC-${now.getTime()}`;
+    let totalVenta = 0;
+    const detalles = [];
+
+    // 1. Procesar cada item del carrito
+    for (const item of cartItems) {
+      const { data: product, error: fetchError } = await supabase
+        .from('products')
+        .select('*')
+        .eq('id', item.id)
+        .single();
+
+      if (fetchError) throw new Error(`Producto no encontrado: ${fetchError.message}`);
+
+      const stockTiendaAnterior = product.stock_tienda || 0;
+
+      // Validar stock en tienda
+      if (stockTiendaAnterior < item.cantidad) {
+        throw new Error(`Stock insuficiente en tienda para ${item.name}`);
+      }
+
+      // Actualizar stock
+      const nuevoStockTienda = stockTiendaAnterior - item.cantidad;
+      const nuevoStock = (product.stock_bodega || 0) + nuevoStockTienda;
+
+      const { error: updateError } = await supabase
+        .from('products')
+        .update({
+          stock_tienda: nuevoStockTienda,
+          stock: nuevoStock
+        })
+        .eq('id', item.id);
+
+      if (updateError) throw new Error(`Error actualizando stock: ${updateError.message}`);
+
+      // Registrar movimiento
+      const subtotal = item.price * item.cantidad;
+      totalVenta += subtotal;
+
+      await registrarMovimiento({
+        producto_id: item.id,
+        tipo: 'VENTA_CAJA',
+        cantidad: item.cantidad,
+        stock_bodega_anterior: product.stock_bodega || 0,
+        stock_bodega_nuevo: product.stock_bodega || 0,
+        stock_tienda_anterior: stockTiendaAnterior,
+        stock_tienda_nuevo: nuevoStockTienda,
+        observaciones: `Venta Caja Registradora - ${item.cantidad} unidad(es) - Factura: ${numeroFactura}`
+      });
+
+      detalles.push({
+        producto_id: item.id,
+        name: item.name,
+        cantidad: item.cantidad,
+        precio_unitario: item.price,
+        subtotal
+      });
+    }
+
+    // 2. Registrar venta principal
+    const { data: ventaData, error: ventaError } = await supabase
+      .from('ventas')
+      .insert([{
+        numero_factura: numeroFactura,
+        fecha: now.toISOString(),
+        total: totalVenta,
+        cantidad_productos: cartItems.length
+      }])
+      .select()
+      .single();
+
+    if (ventaError) throw new Error(`Error registrando venta: ${ventaError.message}`);
+
+    // 3. Registrar detalles de venta
+    const detallesInsert = detalles.map(det => ({
+      venta_id: ventaData.id,
+      producto_id: det.producto_id,
+      cantidad: det.cantidad,
+      precio_unitario: det.precio_unitario,
+      subtotal: det.subtotal
+    }));
+
+    const { error: detalleError } = await supabase
+      .from('detalle_ventas')
+      .insert(detallesInsert);
+
+    if (detalleError) throw new Error(`Error registrando detalles: ${detalleError.message}`);
+
+    return {
+      id: ventaData.id,
+      numero_factura: numeroFactura,
+      fecha: now.toISOString(),
+      total: totalVenta,
+      items: detalles.map(det => ({
+        name: det.name,
+        cantidad: det.cantidad,
+        precio_unitario: det.precio_unitario,
+        subtotal: det.subtotal
+      }))
+    };
+  } catch (error) {
+    console.error('❌ Error en finalizarVentaCaja:', error);
+    throw error;
+  }
+}
+
+

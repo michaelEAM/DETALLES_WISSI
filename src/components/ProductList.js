@@ -1,5 +1,6 @@
 import React, { useEffect, useState, memo } from 'react';
 import { useCart } from '../contexts/CartContext';
+import Cart from './Cart';
 import './product-styles.css';
 
 const ProductList = memo(function ProductList({ products = [], categories = [] }) {
@@ -68,7 +69,7 @@ const ProductList = memo(function ProductList({ products = [], categories = [] }
     : products;
 
   return (
-    <>
+    <div className="product-list-wrapper">
       {messageCart && (
         <div className={`product-list-message ${messageCart.type}`}>
           {messageCart.text}
@@ -155,7 +156,9 @@ const ProductList = memo(function ProductList({ products = [], categories = [] }
           </div>
         </div>
       )}
-    </>
+
+      <Cart />
+    </div>
   );
 });
 
