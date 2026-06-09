@@ -11,6 +11,7 @@ import CajaRegistradora from './components/CajaRegistradora';
 import { CartProvider } from './contexts/CartContext';
 import * as SupabaseService from './services/SupabaseService';
 import DataNormalizer from './utils/DataNormalizer';
+import AsistenteIA from './components/AsistenteIA';
 
 function App() {
   const [products, setProducts] = useState([]);
@@ -214,6 +215,9 @@ function App() {
               {/*  Caja Registradora (público) */}
               <Route path="/caja" element={<CajaRegistradora products={products} />} />
               
+              {/* 🤖 Asistente IA */}
+              <Route path="/ia" element={<AsistenteIA />} />
+
               {/*  Login */}
               <Route path="/login" element={<Login onLogin={handleLogin} />} />
               

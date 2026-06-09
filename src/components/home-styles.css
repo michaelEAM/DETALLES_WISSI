@@ -6,6 +6,12 @@
   padding: 20px;
 }
 
+.home-btn-ai {
+  background: linear-gradient(135deg, #7c3aed, #2563eb);
+  color: white;
+}
+
+
 .home-card {
   background: #fff;
   border-radius: 16px;
