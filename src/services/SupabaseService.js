@@ -23,18 +23,26 @@ export async function uploadImage(file, categoryId, productName = 'product') {
   return urlData?.publicUrl || `https://nupdkgpfgzbhllfsqjgz.supabase.co/storage/v1/object/public/productos/${filePath}`
 }
 
-//  PRODUCTOS
 export async function createProduct(productData, file) {
   let imageUrl = null
+
   if (file) {
-    imageUrl = await uploadImage(file, productData.category_id, productData.nombre)
+    imageUrl = await uploadImage(
+      file,
+      productData.category_id,
+      productData.nombre
+    )
   }
 
   const uniqueCode = `${productData.codigo || 'P' + Date.now()}`.substring(0, 20);
   const stockInicial = Number(productData.stock) || 0;
 
-  console.log('📝 DEBUG createProduct - Stock inicial:', stockInicial);
-  
+  // 🔍 DEBUG ANTES DEL INSERT
+  console.log('========== CREATE PRODUCT ==========');
+  console.log('productData:', productData);
+  console.log('stock recibido:', productData.stock);
+  console.log('stockInicial:', stockInicial);
+
   const { data, error } = await supabase
     .from('products')
     .insert([{
@@ -52,10 +60,14 @@ export async function createProduct(productData, file) {
     .single()
 
   if (error) throw new Error(`Create product failed: ${error.message}`)
-  
-  console.log('✅ DEBUG createProduct - Datos guardados:', data);
-  
-  // 📝 Registrar movimiento de creación
+
+  // 🔍 DEBUG DESPUÉS DEL INSERT
+  console.log('========== PRODUCTO GUARDADO ==========');
+  console.log(data);
+  console.log('stock guardado:', data.stock);
+  console.log('stock_bodega guardado:', data.stock_bodega);
+  console.log('stock_tienda guardado:', data.stock_tienda);
+
   try {
     await registrarMovimiento({
       producto_id: data.id,
@@ -70,33 +82,46 @@ export async function createProduct(productData, file) {
   } catch (movError) {
     console.warn('⚠️ Movimiento no registrado:', movError.message);
   }
-  
+
   return data
 }
 
-export async function updateProduct(id, productData, file) {
-  let imageUrl = productData.image_url
-  if (file) {
-    imageUrl = await uploadImage(file, productData.category_id)
+export async function updateProduct(id, productData) {
+  const stockNuevo = Number(productData.stock) || 0;
+
+  console.log('========== UPDATE PRODUCT ==========');
+  console.log('ID:', id);
+  console.log('Datos:', productData);
+
+  const updateData = {
+    name: productData.nombre,
+    code: productData.codigo,
+    description: productData.descripcion || '',
+    price: Number(productData.precio) || 0,
+    stock: stockNuevo,
+    stock_bodega: stockNuevo,
+    category_id: productData.category_id
+  };
+
+  // Solo actualizar imagen si viene una nueva
+  if (productData.image_url) {
+    updateData.image_url = productData.image_url;
   }
 
   const { data, error } = await supabase
     .from('products')
-    .update({
-      name: productData.nombre,
-      code: productData.codigo,
-      description: productData.descripcion,
-      price: Number(productData.precio),
-      stock: Number(productData.stock),
-      image_url: imageUrl,
-      category_id: productData.category_id
-    })
+    .update(updateData)
     .eq('id', id)
     .select()
-    .single()
+    .single();
 
-  if (error) throw new Error(`Update product failed: ${error.message}`)
-  return data
+  if (error) {
+    throw new Error(`Update product failed: ${error.message}`);
+  }
+
+  console.log('✅ Producto actualizado:', data);
+
+  return data;
 }
 
 export async function deleteProduct(id) {
