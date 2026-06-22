@@ -124,13 +124,57 @@ export async function updateProduct(id, productData) {
   return data;
 }
 
-export async function deleteProduct(id) {
-  const { error } = await supabase
-    .from('products')
-    .delete().eq('id', id)
-  if (error) throw new Error(`Delete product failed: ${error.message}`)
+function getPathFromUrl(url) {
+  const urlObj = new URL(url);
+  return urlObj.pathname.split('/storage/v1/object/public/productos/')[1];
 }
 
+export async function deleteProduct(id) {
+
+  const { data: product, error: findError } = await supabase
+    .from('products')
+    .select('image_url')
+    .eq('id', id)
+    .single();
+
+  if (findError) {
+    throw new Error(findError.message);
+  }
+
+  console.log('PRODUCTO:', product);
+
+  // 🔥 borrar imagen primero (si existe)
+  if (product?.image_url) {
+    try {
+      const path = getPathFromUrl(product.image_url);
+
+      console.log('PATH A ELIMINAR:', path);
+
+      const { error: storageError } = await supabase.storage
+        .from('productos')
+        .remove([path]);
+
+      if (storageError) {
+        console.error('Storage error:', storageError);
+      }
+
+    } catch (err) {
+      console.error('Error extrayendo path:', err.message);
+    }
+  }
+
+  // 🔥 luego borrar producto
+  const { error } = await supabase
+    .from('products')
+    .delete()
+    .eq('id', id);
+
+  if (error) {
+    throw new Error(error.message);
+  }
+
+  console.log('✅ Producto eliminado completamente');
+}
 // CATEGORÍAS
 export async function getCategories() {
   // ✅ SIN order by - Evita error 'column created_at does not exist'

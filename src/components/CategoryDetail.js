@@ -3,6 +3,7 @@ import { useParams, useNavigate } from 'react-router-dom';
 import CameraCapture from './CameraCapture';
 import './category-styles.css';
 import BarcodeScanner from './BarcodeScanner';
+import { compressImage } from '../utils/compressImage';
 
 export default function CategoryDetail({ categories, products, onAddProduct, onUpdateProduct, onDeleteProduct, onDeleteCategory }) {
   const { id } = useParams();
@@ -16,6 +17,8 @@ export default function CategoryDetail({ categories, products, onAddProduct, onU
   const [cameraOpen, setCameraOpen] = useState(false);
   const [scannerOpen, setScannerOpen] = useState(false);
   const fileInputRef = useRef(null);
+
+
 
   // Función para obtener productos de la categoría
   const getCategoryProducts = useCallback((catId) => {
@@ -70,69 +73,125 @@ export default function CategoryDetail({ categories, products, onAddProduct, onU
     navigate('/dashboard');
   }
 
-  function handleFileChange(files) {
-    const arr = Array.from(files || []);
-    setModalProduct(prev => ({ ...prev, files: arr }));
-    arr.forEach(file => {
-      const r = new FileReader();
-      r.onload = e => setModalProduct(prev => ({ ...prev, previews: [...prev.previews, e.target.result] }));
-      r.readAsDataURL(file);
-    });
+async function handleFileChange(files) {
+  const arr = Array.from(files || []);
+  if (arr.length === 0) return;
+
+  setSaveStatus?.('🗜️ Comprimiendo imagen...');
+
+  const compressedFiles = [];
+  const previews = [];
+
+  for (const file of arr) {
+    try {
+      const compressed = await compressImage(file);
+      compressedFiles.push(compressed);
+
+      const previewUrl = URL.createObjectURL(compressed);
+      previews.push(previewUrl);
+
+    } catch (error) {
+      console.error('Error comprimiendo imagen:', error);
+
+      // fallback
+      compressedFiles.push(file);
+      previews.push(URL.createObjectURL(file));
+    }
   }
 
-  function handleCameraCapture(file) {
-    if (!file) return;
-    const arr = [file];
-    setModalProduct(prev => ({ ...prev, files: arr }));
-    const r = new FileReader();
-    r.onload = e => setModalProduct(prev => ({ ...prev, previews: [...prev.previews, e.target.result] }));
-    r.readAsDataURL(file);
+  setModalProduct(prev => ({
+    ...prev,
+    files: compressedFiles,
+    previews: previews
+  }));
+
+  setSaveStatus?.('');
+}
+
+
+const handleCameraCapture = async (file) => {
+  try {
+    setSaveStatus('🗜️ Comprimiendo imagen...');
+
+    const compressed = await compressImage(file);
+
+    const preview = URL.createObjectURL(compressed);
+
+    setModalProduct(prev => ({
+      ...prev,
+      files: [compressed],
+      previews: [preview]
+    }));
+
+    setCameraOpen(false);
+
+    setSaveStatus('');
+
+  } catch (error) {
+    console.error('Error cámara:', error);
+
+    const preview = URL.createObjectURL(file);
+
+    setModalProduct(prev => ({
+      ...prev,
+      files: [file],
+      previews: [preview]
+    }));
+
+    setCameraOpen(false);
   }
+};
+
 
   // ✅ FIX: Await + feedback + auto-refresh trigger
-  async function submitProduct(e) {
-    e.preventDefault();
-    const p = modalProduct;
-    if (!p || !p.name.trim()) return alert('Nombre requerido');
-    if (!p.code.trim()) return alert('Código requerido');
+async function submitProduct(e) {
+  e.preventDefault();
 
-    if (!category) return alert('Categoría no encontrada');
+  const p = modalProduct;
 
-    const formData = new FormData();
-    const productData = {
-      codigo: p.code.trim(),
-      nombre: p.name.trim(),
-      descripcion: p.description.trim() || '',
-      precio: p.price || '',
-      stock: p.stock || '',
-      category_id: category.id
-    };
+  if (!p || !p.name.trim()) return alert('Nombre requerido');
+  if (!p.code.trim()) return alert('Código requerido');
+  if (!category) return alert('Categoría no encontrada');
 
-    formData.append("producto", JSON.stringify(productData));
-    if (p.files?.length > 0) {
-      formData.append("imagen", p.files[0]);
-    }
+  const formData = new FormData();
 
-    try {
-      setSaveStatus('⏳ Guardando...');
-      if (editingProduct) {
-        await onUpdateProduct(editingProduct.id, formData);
-        setSaveStatus('✅ Producto actualizado');
-      } else {
-        await onAddProduct(formData);
-        setSaveStatus('✅ Producto agregado - Aparecerá en segundos');
-      }
-      
-      // Auto-limpia feedback
-      setTimeout(() => setSaveStatus(''), 4000);
-    } catch (error) {
-      console.error('❌ Error guardando:', error);
-      setSaveStatus('❌ Error al guardar');
-      alert('Error al guardar: ' + error.message);
-    }
-    
-    closeProductModal();
+  const productData = {
+    codigo: p.code.trim(),
+    nombre: p.name.trim(),
+    descripcion: p.description.trim() || '',
+    precio: p.price || '',
+    stock: p.stock || '',
+    category_id: category.id
+  };
+
+  formData.append("producto", JSON.stringify(productData));
+
+  // 🗜️ IMAGEN YA COMPRIMIDA
+  if (p.files?.length > 0) {
+    formData.append("imagen", p.files[0]);
   }
+
+  try {
+    setSaveStatus('⏳ Guardando...');
+
+    if (editingProduct) {
+      await onUpdateProduct(editingProduct.id, formData);
+      setSaveStatus('✅ Producto actualizado');
+    } else {
+      await onAddProduct(formData);
+      setSaveStatus('✅ Producto agregado - Aparecerá en segundos');
+    }
+
+    setTimeout(() => setSaveStatus(''), 4000);
+
+    closeProductModal();
+
+  } catch (error) {
+    console.error('❌ Error guardando:', error);
+    setSaveStatus('❌ Error al guardar');
+    alert('Error al guardar: ' + error.message);
+  }
+}
 
   if (!category) return <div>Cargando...</div>;
 
@@ -144,6 +203,10 @@ export default function CategoryDetail({ categories, products, onAddProduct, onU
         return searchableText.includes(q);
       })
     : categoryProducts;
+
+    const visibleProducts = q
+  ? filteredProducts
+  : filteredProducts.slice(0, 10);
 
   return (
     <div className="category-detail">
@@ -193,8 +256,8 @@ export default function CategoryDetail({ categories, products, onAddProduct, onU
       </div>
 
       <div className="product-grid">
-        {filteredProducts.length > 0 ? (
-          filteredProducts.map(product => (
+       {visibleProducts.length > 0 ? (
+  visibleProducts.map(product => (
             <article className="product-card" key={product.id}>
               <div className="product-media">
                 {product.images?.[0] ? (

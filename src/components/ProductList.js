@@ -61,12 +61,19 @@ const ProductList = memo(function ProductList({ products = [], categories = [] }
   }
 
   const q = (query || '').trim().toLowerCase();
+
   const filtered = q
     ? products.filter(p => {
         const searchableText = `${p.nombre || p.name || ''} ${p.descripcion || p.description || ''} ${p.codigo || p.code || ''} ${p.precio || p.price || ''} ${p.cantidad || p.stock || ''}`.toLowerCase();
         return searchableText.includes(q);
       })
     : products;
+
+
+const visibleProducts = q
+  ? filtered   // sin límite
+  : filtered.slice(0, 10);
+
 
   return (
     <div className="product-list-wrapper">
@@ -89,9 +96,9 @@ const ProductList = memo(function ProductList({ products = [], categories = [] }
         <div className="search-count">Mostrando {filtered.length} de {products.length}</div>
       </div>
 
-      <div className="product-grid">
-        {filtered.map(product => (
-          <article className="product-card" key={product.id}>
+<div className="product-grid">
+  {visibleProducts.map(product => (
+    <article className="product-card" key={product.id}>
             <div className="product-media">
 {(product.image_url || product.imagenUrl) && (product.image_url || product.imagenUrl).trim() !== '' ? (
                 <>
