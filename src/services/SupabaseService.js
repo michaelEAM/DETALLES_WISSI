@@ -425,117 +425,604 @@ export async function registrarMovimiento(movimientoData) {
 
 /**
  * Finalizar venta en Caja Registradora
- * Solo decrementa stock_tienda (venta desde tienda)
- * @param {Array} cartItems - Array de items con {id, name, price, cantidad}
- * @returns {Object} - Datos de la venta realizada
+ *
+ * Maneja:
+ *
+ * 1. Productos normales:
+ *    - Descuenta stock_tienda.
+ *    - Registra movimiento.
+ *    - Guarda producto_id.
+ *
+ * 2. Ventas rápidas:
+ *    - NO buscan producto en products.
+ *    - NO descuentan inventario.
+ *    - NO registran movimiento de inventario.
+ *    - Guardan nombre y categoría.
  */
-export async function finalizarVentaCaja(cartItems) {
+export async function finalizarVentaCaja(
+  cartItems,
+  paymentData = {}
+) {
   try {
-    const now = new Date();
-    const numeroFactura = `FAC-${now.getTime()}`;
-    let totalVenta = 0;
-    const detalles = [];
 
-    // 1. Procesar cada item del carrito
-    for (const item of cartItems) {
-      const { data: product, error: fetchError } = await supabase
-        .from('products')
-        .select('*')
-        .eq('id', item.id)
-        .single();
+    // ============================================================
+    // VALIDAR CARRITO
+    // ============================================================
 
-      if (fetchError) throw new Error(`Producto no encontrado: ${fetchError.message}`);
-
-      const stockTiendaAnterior = product.stock_tienda || 0;
-
-      // Validar stock en tienda
-      if (stockTiendaAnterior < item.cantidad) {
-        throw new Error(`Stock insuficiente en tienda para ${item.name}`);
-      }
-
-      // Actualizar stock
-      const nuevoStockTienda = stockTiendaAnterior - item.cantidad;
-      const nuevoStock = (product.stock_bodega || 0) + nuevoStockTienda;
-
-      const { error: updateError } = await supabase
-        .from('products')
-        .update({
-          stock_tienda: nuevoStockTienda,
-          stock: nuevoStock
-        })
-        .eq('id', item.id);
-
-      if (updateError) throw new Error(`Error actualizando stock: ${updateError.message}`);
-
-      // Registrar movimiento
-      const subtotal = item.price * item.cantidad;
-      totalVenta += subtotal;
-
-      await registrarMovimiento({
-        producto_id: item.id,
-        tipo: 'VENTA_CAJA',
-        cantidad: item.cantidad,
-        stock_bodega_anterior: product.stock_bodega || 0,
-        stock_bodega_nuevo: product.stock_bodega || 0,
-        stock_tienda_anterior: stockTiendaAnterior,
-        stock_tienda_nuevo: nuevoStockTienda,
-        observaciones: `Venta Caja Registradora - ${item.cantidad} unidad(es) - Factura: ${numeroFactura}`
-      });
-
-      detalles.push({
-        producto_id: item.id,
-        name: item.name,
-        cantidad: item.cantidad,
-        precio_unitario: item.price,
-        subtotal
-      });
+    if (
+      !cartItems ||
+      cartItems.length === 0
+    ) {
+      throw new Error(
+        'No hay productos en el carrito.'
+      );
     }
 
-    // 2. Registrar venta principal
-    const { data: ventaData, error: ventaError } = await supabase
+    const now = new Date();
+
+    const numeroFactura =
+      `FAC-${now.getTime()}`;
+
+    // ============================================================
+    // DATOS DEL PAGO
+    // ============================================================
+
+    const metodoPago =
+      paymentData.metodo_pago ||
+      'efectivo';
+
+    const descuento =
+      Number(
+        paymentData.descuento || 0
+      );
+
+    const totalVentaCalculado =
+      Number(
+        paymentData.total || 0
+      );
+
+    const montoRecibido =
+      Number(
+        paymentData.monto_recibido || 0
+      );
+
+    const cambio =
+      Number(
+        paymentData.cambio || 0
+      );
+
+    // ============================================================
+    // VALIDAR PAGO EN EFECTIVO
+    // ============================================================
+
+    if (
+      metodoPago === 'efectivo' &&
+      montoRecibido < totalVentaCalculado
+    ) {
+      throw new Error(
+        `El dinero recibido ($${montoRecibido.toLocaleString(
+          'es-CO'
+        )}) es menor al total de la venta ($${totalVentaCalculado.toLocaleString(
+          'es-CO'
+        )}).`
+      );
+    }
+
+    // ============================================================
+    // VARIABLES
+    // ============================================================
+
+    let totalVenta = 0;
+
+    const detalles = [];
+
+    // ============================================================
+    // PROCESAR PRODUCTOS
+    // ============================================================
+
+    for (const item of cartItems) {
+
+      // ==========================================================
+      // CANTIDAD
+      // ==========================================================
+
+      const cantidadVenta =
+        Number(item.cantidad || 0);
+
+      if (cantidadVenta <= 0) {
+        throw new Error(
+          `Cantidad inválida para ${
+            item.name || 'producto'
+          }.`
+        );
+      }
+
+      // ==========================================================
+      // PRECIO
+      // ==========================================================
+
+      const precioUnitario =
+        Number(item.price || 0);
+
+      if (precioUnitario < 0) {
+        throw new Error(
+          `Precio inválido para ${
+            item.name || 'producto'
+          }.`
+        );
+      }
+
+      const subtotalProducto =
+        precioUnitario *
+        cantidadVenta;
+
+      totalVenta +=
+        subtotalProducto;
+
+      // ==========================================================
+      // VENTA RÁPIDA
+      // ==========================================================
+
+      if (
+        item.tipo === 'venta_rapida' ||
+        item.es_venta_rapida === true
+      ) {
+
+        console.log(
+          '⚡ Procesando venta rápida:',
+          item
+        );
+
+        detalles.push({
+
+          producto_id: null,
+
+          name:
+            item.name ||
+            'Producto venta rápida',
+
+          categoria:
+            item.categoria ||
+            'Otros',
+
+          es_venta_rapida: true,
+
+          cantidad:
+            cantidadVenta,
+
+          precio_unitario:
+            precioUnitario,
+
+          subtotal:
+            subtotalProducto,
+
+          stock_bodega_anterior:
+            null,
+
+          stock_bodega_nuevo:
+            null,
+
+          stock_tienda_anterior:
+            null,
+
+          stock_tienda_nuevo:
+            null
+
+        });
+
+        // --------------------------------------------------------
+        // IMPORTANTE:
+        // NO buscamos el producto.
+        // NO actualizamos products.
+        // NO registramos movimiento.
+        // --------------------------------------------------------
+
+        continue;
+      }
+
+      // ==========================================================
+      // PRODUCTO NORMAL
+      // ==========================================================
+
+      const productId =
+        item.id ||
+        item.product_id;
+
+      if (!productId) {
+        throw new Error(
+          `El producto "${item.name}" no tiene un ID válido.`
+        );
+      }
+
+      // ----------------------------------------------------------
+      // BUSCAR PRODUCTO
+      // ----------------------------------------------------------
+
+      const {
+        data: product,
+        error: fetchError
+      } = await supabase
+        .from('products')
+        .select('*')
+        .eq('id', productId)
+        .single();
+
+      if (
+        fetchError ||
+        !product
+      ) {
+        throw new Error(
+          `Producto no encontrado: ${
+            fetchError?.message ||
+            item.name
+          }`
+        );
+      }
+
+      // ----------------------------------------------------------
+      // STOCK TIENDA
+      // ----------------------------------------------------------
+
+      const stockTiendaAnterior =
+        Number(
+          product.stock_tienda || 0
+        );
+
+      // ----------------------------------------------------------
+      // VALIDAR STOCK
+      // ----------------------------------------------------------
+
+      if (
+        stockTiendaAnterior <
+        cantidadVenta
+      ) {
+        throw new Error(
+          `Stock insuficiente en tienda para "${product.name}". Stock disponible: ${stockTiendaAnterior}.`
+        );
+      }
+
+      // ----------------------------------------------------------
+      // NUEVO STOCK TIENDA
+      // ----------------------------------------------------------
+
+      const nuevoStockTienda =
+        stockTiendaAnterior -
+        cantidadVenta;
+
+      // ----------------------------------------------------------
+      // STOCK BODEGA
+      // ----------------------------------------------------------
+
+      const stockBodega =
+        Number(
+          product.stock_bodega || 0
+        );
+
+      // ----------------------------------------------------------
+      // STOCK TOTAL
+      // ----------------------------------------------------------
+
+      const nuevoStock =
+        stockBodega +
+        nuevoStockTienda;
+
+      // ----------------------------------------------------------
+      // GUARDAR DETALLE
+      // ----------------------------------------------------------
+
+      detalles.push({
+
+        producto_id:
+          productId,
+
+        name:
+          item.name ||
+          product.name,
+
+        categoria:
+          product.categoria ||
+          product.category ||
+          null,
+
+        es_venta_rapida:
+          false,
+
+        cantidad:
+          cantidadVenta,
+
+        precio_unitario:
+          precioUnitario,
+
+        subtotal:
+          subtotalProducto,
+
+        stock_bodega_anterior:
+          stockBodega,
+
+        stock_bodega_nuevo:
+          stockBodega,
+
+        stock_tienda_anterior:
+          stockTiendaAnterior,
+
+        stock_tienda_nuevo:
+          nuevoStockTienda
+
+      });
+
+      // ----------------------------------------------------------
+      // ACTUALIZAR INVENTARIO
+      // ----------------------------------------------------------
+
+      const {
+        error: updateError
+      } = await supabase
+        .from('products')
+        .update({
+
+          stock_tienda:
+            nuevoStockTienda,
+
+          stock:
+            nuevoStock
+
+        })
+        .eq(
+          'id',
+          productId
+        );
+
+      if (updateError) {
+        throw new Error(
+          `Error actualizando stock de "${item.name}": ${updateError.message}`
+        );
+      }
+
+      // ----------------------------------------------------------
+      // REGISTRAR MOVIMIENTO
+      // ----------------------------------------------------------
+
+      await registrarMovimiento({
+
+        producto_id:
+          productId,
+
+        tipo:
+          'VENTA_CAJA',
+
+        cantidad:
+          cantidadVenta,
+
+        stock_bodega_anterior:
+          stockBodega,
+
+        stock_bodega_nuevo:
+          stockBodega,
+
+        stock_tienda_anterior:
+          stockTiendaAnterior,
+
+        stock_tienda_nuevo:
+          nuevoStockTienda,
+
+        observaciones:
+          `Venta Caja Registradora - ${cantidadVenta} unidad(es) - Factura: ${numeroFactura}`
+
+      });
+
+    }
+
+    // ============================================================
+    // TOTAL REAL
+    // ============================================================
+
+    const totalRealProductos =
+      Number(totalVenta);
+
+    const totalFinal =
+      Math.max(
+        totalRealProductos -
+        descuento,
+        0
+      );
+
+    // ============================================================
+    // VALIDAR TOTAL
+    // ============================================================
+
+    if (
+      totalVentaCalculado > 0 &&
+      Math.abs(
+        totalFinal -
+        totalVentaCalculado
+      ) > 0.01
+    ) {
+
+      throw new Error(
+        'El total de la venta no coincide con los productos.'
+      );
+
+    }
+
+    // ============================================================
+    // REGISTRAR VENTA PRINCIPAL
+    // ============================================================
+
+    const {
+      data: ventaData,
+      error: ventaError
+    } = await supabase
       .from('ventas')
       .insert([{
-        numero_factura: numeroFactura,
-        fecha: now.toISOString(),
-        total: totalVenta,
-        cantidad_productos: cartItems.length
+
+        numero_factura:
+          numeroFactura,
+
+        fecha:
+          now.toISOString(),
+
+        total:
+          totalFinal,
+
+        cantidad_productos:
+          cartItems.reduce(
+            (total, item) =>
+              total +
+              Number(
+                item.cantidad || 0
+              ),
+            0
+          ),
+
+        metodo_pago:
+          metodoPago,
+
+        monto_recibido:
+          metodoPago === 'efectivo'
+            ? montoRecibido
+            : totalFinal,
+
+        cambio:
+          metodoPago === 'efectivo'
+            ? cambio
+            : 0,
+
+        subtotal:
+          totalRealProductos,
+
+        descuento:
+          descuento
+
       }])
       .select()
       .single();
 
-    if (ventaError) throw new Error(`Error registrando venta: ${ventaError.message}`);
+    if (ventaError) {
 
-    // 3. Registrar detalles de venta
-    const detallesInsert = detalles.map(det => ({
-      venta_id: ventaData.id,
-      producto_id: det.producto_id,
-      cantidad: det.cantidad,
-      precio_unitario: det.precio_unitario,
-      subtotal: det.subtotal
-    }));
+      throw new Error(
+        `Error registrando venta: ${ventaError.message}`
+      );
 
-    const { error: detalleError } = await supabase
+    }
+
+    // ============================================================
+    // REGISTRAR DETALLES
+    // ============================================================
+
+    const detallesInsert =
+      detalles.map(det => ({
+
+        venta_id:
+          ventaData.id,
+
+        producto_id:
+          det.producto_id,
+
+        cantidad:
+          det.cantidad,
+
+        precio_unitario:
+          det.precio_unitario,
+
+        subtotal:
+          det.subtotal,
+
+        nombre_producto:
+          det.name,
+
+        categoria:
+          det.categoria
+
+      }));
+
+    const {
+      error: detalleError
+    } = await supabase
       .from('detalle_ventas')
-      .insert(detallesInsert);
+      .insert(
+        detallesInsert
+      );
 
-    if (detalleError) throw new Error(`Error registrando detalles: ${detalleError.message}`);
+    if (detalleError) {
+
+      throw new Error(
+        `Error registrando detalles de venta: ${detalleError.message}`
+      );
+
+    }
+
+    // ============================================================
+    // DEVOLVER VENTA
+    // ============================================================
 
     return {
-      id: ventaData.id,
-      numero_factura: numeroFactura,
-      fecha: now.toISOString(),
-      total: totalVenta,
-      items: detalles.map(det => ({
-        name: det.name,
-        cantidad: det.cantidad,
-        precio_unitario: det.precio_unitario,
-        subtotal: det.subtotal
-      }))
+
+      id:
+        ventaData.id,
+
+      numero_factura:
+        numeroFactura,
+
+      fecha:
+        now.toISOString(),
+
+      subtotal:
+        totalRealProductos,
+
+      descuento:
+        descuento,
+
+      total:
+        totalFinal,
+
+      metodo_pago:
+        metodoPago,
+
+      monto_recibido:
+        metodoPago === 'efectivo'
+          ? montoRecibido
+          : totalFinal,
+
+      cambio:
+        metodoPago === 'efectivo'
+          ? cambio
+          : 0,
+
+      items:
+        detalles.map(det => ({
+
+          name:
+            det.name,
+
+          nombre:
+            det.name,
+
+          categoria:
+            det.categoria,
+
+          cantidad:
+            det.cantidad,
+
+          precio_unitario:
+            det.precio_unitario,
+
+          subtotal:
+            det.subtotal,
+
+          es_venta_rapida:
+            det.es_venta_rapida
+
+        }))
+
     };
+
   } catch (error) {
-    console.error('❌ Error en finalizarVentaCaja:', error);
+
+    console.error(
+      '❌ Error en finalizarVentaCaja:',
+      error
+    );
+
     throw error;
   }
 }
-
-
