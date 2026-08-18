@@ -1026,3 +1026,122 @@ export async function finalizarVentaCaja(
     throw error;
   }
 }
+// =========================================================
+// CLIENTES
+// =========================================================
+
+export async function buscarClientes(termino = '') {
+  try {
+
+    const texto = termino.trim();
+
+    let query = supabase
+      .from('clientes')
+      .select('*')
+      .order('id', { ascending: false });
+
+    if (!texto) {
+
+      const { data, error } = await query;
+
+      if (error) {
+        throw new Error(error.message);
+      }
+
+      return data || [];
+    }
+
+    query = query.or(
+      `nombre.ilike.%${texto}%,numero_documento.ilike.%${texto}%,telefono.ilike.%${texto}%`
+    );
+
+    const { data, error } = await query;
+
+    if (error) {
+      throw new Error(error.message);
+    }
+
+    return data || [];
+
+  } catch (error) {
+
+    console.error('❌ Error buscando clientes:', error);
+
+    throw new Error(
+      `Error buscando clientes: ${error.message}`
+    );
+  }
+}
+
+
+// =========================================================
+// CREAR CLIENTE
+// =========================================================
+
+export async function crearCliente(clienteData) {
+
+  try {
+
+    console.log('=================================');
+    console.log('CREAR CLIENTE');
+    console.log('=================================');
+    console.log('Datos recibidos:', clienteData);
+
+    const { data, error } = await supabase
+      .from('clientes')
+      .insert([{
+
+        tipo_documento:
+          clienteData.tipo_documento,
+
+        numero_documento:
+          clienteData.numero_documento,
+
+        nombre:
+          clienteData.nombre,
+
+        apellido:
+          clienteData.apellido || null,
+
+        telefono:
+          clienteData.telefono || null,
+
+        correo:
+          clienteData.correo || null,
+
+        direccion:
+          clienteData.direccion || null
+
+      }])
+      .select()
+      .single();
+
+    if (error) {
+
+      console.error(
+        '❌ Error Supabase:',
+        error
+      );
+
+      throw new Error(error.message);
+    }
+
+    console.log(
+      '✅ Cliente creado correctamente:',
+      data
+    );
+
+    return data;
+
+  } catch (error) {
+
+    console.error(
+      '❌ Error creando cliente:',
+      error
+    );
+
+    throw new Error(
+      `Error creando cliente: ${error.message}`
+    );
+  }
+}

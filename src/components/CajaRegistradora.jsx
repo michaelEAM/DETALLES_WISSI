@@ -9,9 +9,25 @@ import { useNavigate } from 'react-router-dom';
 import BarcodeScanner from './BarcodeScanner';
 import * as SupabaseService from '../services/SupabaseService';
 import './caja-registradora.css';
+import ClientSearchModal from './ClientSearchModal';
+import ClientFormModal from './ClientFormModal';
+
 
 export default function CajaRegistradora({ products = [] }) {
   const navigate = useNavigate();
+
+  // ============================================================
+  // cientes
+  // ============================================================
+
+const [selectedClient, setSelectedClient] =
+  useState(null);
+
+  const [showClientForm, setShowClientForm] =
+    useState(false);
+
+  const [showClientSearch, setShowClientSearch] =
+    useState(false);
 
   // ============================================================
   // BÚSQUEDA
@@ -25,26 +41,26 @@ export default function CajaRegistradora({ products = [] }) {
   // ============================================================
   const [cartItems, setCartItems] = useState([]);
 
-// ============================================================
-// ESTADOS GENERALES
-// ============================================================
-const [isProcessing, setIsProcessing] = useState(false);
-const [message, setMessage] = useState(null);
+  // ============================================================
+  // ESTADOS GENERALES
+  // ============================================================
+  const [isProcessing, setIsProcessing] = useState(false);
+  const [message, setMessage] = useState(null);
 
-// ============================================================
-// VENTA RÁPIDA
-// Producto que NO existe en inventario
-// ============================================================
-const [showQuickSaleModal, setShowQuickSaleModal] =
-  useState(false);
+  // ============================================================
+  // VENTA RÁPIDA
+  // Producto que NO existe en inventario
+  // ============================================================
+  const [showQuickSaleModal, setShowQuickSaleModal] =
+    useState(false);
 
-const [quickSaleProduct, setQuickSaleProduct] =
-  useState({
-    categoria: '',
-    nombre: '',
-    cantidad: 1,
-    precio: ''
-  });
+  const [quickSaleProduct, setQuickSaleProduct] =
+    useState({
+      categoria: '',
+      nombre: '',
+      cantidad: 1,
+      precio: ''
+    });
   // ============================================================
   // FACTURA
   // ============================================================
@@ -68,7 +84,7 @@ const [quickSaleProduct, setQuickSaleProduct] =
   // ============================================================
   const [isMobile, setIsMobile] = useState(
     typeof window !== 'undefined' &&
-      window.innerWidth <= 768
+    window.innerWidth <= 768
   );
 
   // ============================================================
@@ -127,20 +143,20 @@ const [quickSaleProduct, setQuickSaleProduct] =
     return availableProducts.filter(product => {
       const name = String(
         product.name ||
-          product.nombre ||
-          ''
+        product.nombre ||
+        ''
       ).toLowerCase();
 
       const description = String(
         product.description ||
-          product.descripcion ||
-          ''
+        product.descripcion ||
+        ''
       ).toLowerCase();
 
       const code = String(
         product.code ||
-          product.codigo ||
-          ''
+        product.codigo ||
+        ''
       ).toLowerCase();
 
       if (searchType === 'codigo') {
@@ -165,8 +181,8 @@ const [quickSaleProduct, setQuickSaleProduct] =
   const getProductPrice = useCallback(product => {
     return Number(
       product.price ??
-        product.precio ??
-        0
+      product.precio ??
+      0
     );
   }, []);
 
@@ -209,171 +225,171 @@ const [quickSaleProduct, setQuickSaleProduct] =
   // ============================================================
   const handleAddQuickSale = () => {
 
-  const categoria =
-    quickSaleProduct.categoria.trim();
+    const categoria =
+      quickSaleProduct.categoria.trim();
 
-  const nombre =
-    quickSaleProduct.nombre.trim();
+    const nombre =
+      quickSaleProduct.nombre.trim();
 
-  const cantidad =
-    Number(
-      quickSaleProduct.cantidad
-    );
+    const cantidad =
+      Number(
+        quickSaleProduct.cantidad
+      );
 
-  const precio =
-    Number(
-      quickSaleProduct.precio
-    );
+    const precio =
+      Number(
+        quickSaleProduct.precio
+      );
 
-  // ============================================================
-  // VALIDAR CATEGORÍA
-  // ============================================================
+    // ============================================================
+    // VALIDAR CATEGORÍA
+    // ============================================================
 
-  if (!categoria) {
+    if (!categoria) {
+
+      setMessage({
+        type: 'error',
+        text: 'Seleccione una categoría.'
+      });
+
+      return;
+    }
+
+    // ============================================================
+    // VALIDAR NOMBRE
+    // ============================================================
+
+    if (!nombre) {
+
+      setMessage({
+        type: 'error',
+        text: 'Ingrese el nombre del producto.'
+      });
+
+      return;
+    }
+
+    // ============================================================
+    // VALIDAR CANTIDAD
+    // ============================================================
+
+    if (
+      !Number.isFinite(cantidad) ||
+      cantidad < 1
+    ) {
+
+      setMessage({
+        type: 'error',
+        text: 'La cantidad debe ser mayor a 0.'
+      });
+
+      return;
+    }
+
+    // ============================================================
+    // VALIDAR PRECIO
+    // ============================================================
+
+    if (
+      !Number.isFinite(precio) ||
+      precio <= 0
+    ) {
+
+      setMessage({
+        type: 'error',
+        text: 'Ingrese un precio válido.'
+      });
+
+      return;
+    }
+
+    // ============================================================
+    // ID TEMPORAL
+    // ============================================================
+
+    const quickId =
+      `quick-${Date.now()}-${Math.random()
+        .toString(36)
+        .substring(2, 9)}`;
+
+    // ============================================================
+    // CREAR PRODUCTO DE VENTA RÁPIDA
+    // ============================================================
+
+    const quickItem = {
+
+      id:
+        quickId,
+
+      product_id:
+        null,
+
+      tipo:
+        'venta_rapida',
+
+      es_venta_rapida:
+        true,
+
+      categoria:
+        categoria,
+
+      name:
+        nombre,
+
+      nombre:
+        nombre,
+
+      code:
+        '',
+
+      price:
+        precio,
+
+      cantidad:
+        cantidad,
+
+      // No pertenece al inventario
+      stock_tienda:
+        Infinity
+
+    };
+
+    // ============================================================
+    // AGREGAR AL CARRITO
+    // ============================================================
+
+    setCartItems(prev => [
+      ...prev,
+      quickItem
+    ]);
+
+    // ============================================================
+    // CERRAR MODAL
+    // ============================================================
+
+    setShowQuickSaleModal(false);
+
+    // ============================================================
+    // LIMPIAR FORMULARIO
+    // ============================================================
+
+    resetQuickSaleForm();
+
+    // ============================================================
+    // MENSAJE
+    // ============================================================
 
     setMessage({
-      type: 'error',
-      text: 'Seleccione una categoría.'
+
+      type:
+        'success',
+
+      text:
+        `Venta rápida agregada: ${nombre}`
+
     });
-
-    return;
-  }
-
-  // ============================================================
-  // VALIDAR NOMBRE
-  // ============================================================
-
-  if (!nombre) {
-
-    setMessage({
-      type: 'error',
-      text: 'Ingrese el nombre del producto.'
-    });
-
-    return;
-  }
-
-  // ============================================================
-  // VALIDAR CANTIDAD
-  // ============================================================
-
-  if (
-    !Number.isFinite(cantidad) ||
-    cantidad < 1
-  ) {
-
-    setMessage({
-      type: 'error',
-      text: 'La cantidad debe ser mayor a 0.'
-    });
-
-    return;
-  }
-
-  // ============================================================
-  // VALIDAR PRECIO
-  // ============================================================
-
-  if (
-    !Number.isFinite(precio) ||
-    precio <= 0
-  ) {
-
-    setMessage({
-      type: 'error',
-      text: 'Ingrese un precio válido.'
-    });
-
-    return;
-  }
-
-  // ============================================================
-  // ID TEMPORAL
-  // ============================================================
-
-  const quickId =
-    `quick-${Date.now()}-${Math.random()
-      .toString(36)
-      .substring(2, 9)}`;
-
-  // ============================================================
-  // CREAR PRODUCTO DE VENTA RÁPIDA
-  // ============================================================
-
-  const quickItem = {
-
-    id:
-      quickId,
-
-    product_id:
-      null,
-
-    tipo:
-      'venta_rapida',
-
-    es_venta_rapida:
-      true,
-
-    categoria:
-      categoria,
-
-    name:
-      nombre,
-
-    nombre:
-      nombre,
-
-    code:
-      '',
-
-    price:
-      precio,
-
-    cantidad:
-      cantidad,
-
-    // No pertenece al inventario
-    stock_tienda:
-      Infinity
 
   };
-
-  // ============================================================
-  // AGREGAR AL CARRITO
-  // ============================================================
-
-  setCartItems(prev => [
-    ...prev,
-    quickItem
-  ]);
-
-  // ============================================================
-  // CERRAR MODAL
-  // ============================================================
-
-  setShowQuickSaleModal(false);
-
-  // ============================================================
-  // LIMPIAR FORMULARIO
-  // ============================================================
-
-  resetQuickSaleForm();
-
-  // ============================================================
-  // MENSAJE
-  // ============================================================
-
-  setMessage({
-
-    type:
-      'success',
-
-    text:
-      `Venta rápida agregada: ${nombre}`
-
-  });
-
-};
   // ============================================================
   // AGREGAR PRODUCTO AL CARRITO
   // ============================================================
@@ -415,9 +431,9 @@ const [quickSaleProduct, setQuickSaleProduct] =
           return prev.map(item =>
             item.id === product.id
               ? {
-                  ...item,
-                  cantidad: newQty
-                }
+                ...item,
+                cantidad: newQty
+              }
               : item
           );
         }
@@ -471,8 +487,8 @@ const [quickSaleProduct, setQuickSaleProduct] =
         product = availableProducts.find(item => {
           const code = String(
             item.code ||
-              item.codigo ||
-              ''
+            item.codigo ||
+            ''
           )
             .trim()
             .toLowerCase();
@@ -483,16 +499,16 @@ const [quickSaleProduct, setQuickSaleProduct] =
         product = availableProducts.find(item => {
           const name = String(
             item.name ||
-              item.nombre ||
-              ''
+            item.nombre ||
+            ''
           )
             .trim()
             .toLowerCase();
 
           const code = String(
             item.code ||
-              item.codigo ||
-              ''
+            item.codigo ||
+            ''
           )
             .trim()
             .toLowerCase();
@@ -643,7 +659,7 @@ const [quickSaleProduct, setQuickSaleProduct] =
       (sum, item) =>
         sum +
         Number(item.price || 0) *
-          Number(item.cantidad || 0),
+        Number(item.cantidad || 0),
       0
     );
   }, [cartItems]);
@@ -676,9 +692,9 @@ const [quickSaleProduct, setQuickSaleProduct] =
   const change =
     paymentMethod === 'efectivo'
       ? Math.max(
-          received - totalPrice,
-          0
-        )
+        received - totalPrice,
+        0
+      )
       : 0;
 
   // ============================================================
@@ -687,9 +703,9 @@ const [quickSaleProduct, setQuickSaleProduct] =
   const missingAmount =
     paymentMethod === 'efectivo'
       ? Math.max(
-          totalPrice - received,
-          0
-        )
+        totalPrice - received,
+        0
+      )
       : 0;
 
   // ============================================================
@@ -714,8 +730,8 @@ const [quickSaleProduct, setQuickSaleProduct] =
         availableProducts.find(product => {
           const code = String(
             product.code ||
-              product.codigo ||
-              ''
+            product.codigo ||
+            ''
           )
             .trim()
             .toLowerCase();
@@ -816,7 +832,9 @@ const [quickSaleProduct, setQuickSaleProduct] =
 
         descuento: validDiscount,
 
-        total: totalPrice
+        total: totalPrice,
+
+        cliente_id: selectedClient?.id || null
       };
 
       // --------------------------------------------------------
@@ -883,6 +901,7 @@ const [quickSaleProduct, setQuickSaleProduct] =
       setCartItems([]);
       setDiscount(0);
       setAmountReceived('');
+      setSelectedClient(null);
 
       setShowPaymentModal(false);
 
@@ -920,7 +939,8 @@ const [quickSaleProduct, setQuickSaleProduct] =
     change,
     subtotal,
     validDiscount,
-    totalPrice
+    totalPrice,
+    selectedClient
   ]);
 
   // ============================================================
@@ -999,6 +1019,14 @@ const [quickSaleProduct, setQuickSaleProduct] =
         handleAddQuickSale={
           handleAddQuickSale
         }
+
+        // CLIENTE
+        selectedClient={selectedClient}
+        setSelectedClient={setSelectedClient}
+        showClientForm={showClientForm}
+        setShowClientForm={setShowClientForm}
+        showClientSearch={showClientSearch}
+        setShowClientSearch={setShowClientSearch}
       />
     );
   }
@@ -1068,11 +1096,10 @@ const [quickSaleProduct, setQuickSaleProduct] =
             <div className="search-tabs">
 
               <button
-                className={`tab ${
-                  searchType === 'nombre'
-                    ? 'active'
-                    : ''
-                }`}
+                className={`tab ${searchType === 'nombre'
+                  ? 'active'
+                  : ''
+                  }`}
                 onClick={() =>
                   setSearchType('nombre')
                 }
@@ -1081,11 +1108,10 @@ const [quickSaleProduct, setQuickSaleProduct] =
               </button>
 
               <button
-                className={`tab ${
-                  searchType === 'codigo'
-                    ? 'active'
-                    : ''
-                }`}
+                className={`tab ${searchType === 'codigo'
+                  ? 'active'
+                  : ''
+                  }`}
                 onClick={() =>
                   setSearchType('codigo')
                 }
@@ -1280,16 +1306,15 @@ const [quickSaleProduct, setQuickSaleProduct] =
 
                   const isQuickSale =
                     item.tipo ===
-                      'venta_rapida' ||
+                    'venta_rapida' ||
                     item.es_venta_rapida;
 
                   return (
                     <div
-                      className={`caja-cart-item ${
-                        isQuickSale
-                          ? 'quick-sale-item'
-                          : ''
-                      }`}
+                      className={`caja-cart-item ${isQuickSale
+                        ? 'quick-sale-item'
+                        : ''
+                        }`}
                       key={item.id}
                     >
 
@@ -1313,9 +1338,9 @@ const [quickSaleProduct, setQuickSaleProduct] =
                           $
                           {formatMoney(
                             Number(item.price) *
-                              Number(
-                                item.cantidad
-                              )
+                            Number(
+                              item.cantidad
+                            )
                           )}
                         </strong>
 
@@ -1367,7 +1392,7 @@ const [quickSaleProduct, setQuickSaleProduct] =
                           disabled={
                             !isQuickSale &&
                             item.cantidad >=
-                              item.stock_tienda
+                            item.stock_tienda
                           }
                         >
                           +
@@ -1463,18 +1488,18 @@ const [quickSaleProduct, setQuickSaleProduct] =
       {/* ========================================================
           MODAL VENTA RÁPIDA
       ======================================================== */}
-     {showQuickSaleModal && (
-  <QuickSaleModal
-    product={quickSaleProduct}
-    setProduct={setQuickSaleProduct}
-    onClose={() => {
-      setShowQuickSaleModal(false);
-      resetQuickSaleForm();
-    }}
-    onConfirm={handleAddQuickSale}
-    isProcessing={isProcessing}
-  />
-)}
+      {showQuickSaleModal && (
+        <QuickSaleModal
+          product={quickSaleProduct}
+          setProduct={setQuickSaleProduct}
+          onClose={() => {
+            setShowQuickSaleModal(false);
+            resetQuickSaleForm();
+          }}
+          onConfirm={handleAddQuickSale}
+          isProcessing={isProcessing}
+        />
+      )}
 
       {/* ========================================================
           MODAL DE PAGO
@@ -1495,6 +1520,14 @@ const [quickSaleProduct, setQuickSaleProduct] =
           onClose={handleClosePayment}
           onConfirm={handleCheckout}
           formatMoney={formatMoney}
+
+          // CLIENTE
+          selectedClient={selectedClient}
+          setSelectedClient={setSelectedClient}
+          showClientForm={showClientForm}
+          setShowClientForm={setShowClientForm}
+          showClientSearch={showClientSearch}
+          setShowClientSearch={setShowClientSearch}
         />
 
       )}
@@ -1769,6 +1802,10 @@ function QuickSaleModal({
 // MODAL DE PAGO
 // =================================================================
 
+// =================================================================
+// MODAL DE PAGO
+// =================================================================
+
 function PaymentModal({
   total,
   paymentMethod,
@@ -1782,8 +1819,17 @@ function PaymentModal({
   isProcessing,
   onClose,
   onConfirm,
-  formatMoney
+  formatMoney,
+
+  // CLIENTE
+  selectedClient,
+  setSelectedClient,
+  showClientForm,
+  setShowClientForm,
+  showClientSearch,
+  setShowClientSearch
 }) {
+
   const methods = [
     {
       id: 'efectivo',
@@ -1817,6 +1863,10 @@ function PaymentModal({
 
       <div className="payment-modal">
 
+        {/* =====================================================
+            HEADER
+        ===================================================== */}
+
         <div className="payment-header">
 
           <div>
@@ -1838,7 +1888,10 @@ function PaymentModal({
 
         </div>
 
-        {/* TOTAL */}
+        {/* =====================================================
+            TOTAL
+        ===================================================== */}
+
         <div className="payment-total">
 
           <span>
@@ -1851,25 +1904,100 @@ function PaymentModal({
 
         </div>
 
-        {/* MÉTODOS */}
+        {/* =====================================================
+            CLIENTE
+        ===================================================== */}
+
+        <div className="client-section">
+
+          <label>
+            Cliente
+          </label>
+
+          {!selectedClient ? (
+
+            <div className="client-actions">
+
+              <button
+                type="button"
+                onClick={() =>
+                  setShowClientSearch(true)
+                }
+                disabled={isProcessing}
+                className="client-search-button"
+              >
+                🔎 Buscar cliente
+              </button>
+
+              <button
+                type="button"
+                onClick={() =>
+                  setShowClientForm(true)
+                }
+                disabled={isProcessing}
+                className="client-new-button"
+              >
+                ➕ Nuevo cliente
+              </button>
+
+            </div>
+
+          ) : (
+
+            <div className="selected-client">
+
+              <div>
+
+                <strong>
+                  {selectedClient.nombre}{' '}
+                  {selectedClient.apellido || ''}
+                </strong>
+
+                <span>
+                  {selectedClient.tipo_documento}{' '}
+                  {selectedClient.numero_documento}
+                </span>
+
+              </div>
+
+              <button
+                type="button"
+                onClick={() =>
+                  setSelectedClient(null)
+                }
+                disabled={isProcessing}
+              >
+                Cambiar
+              </button>
+
+            </div>
+
+          )}
+
+        </div>
+
+        {/* =====================================================
+            MÉTODOS DE PAGO
+        ===================================================== */}
+
         <div className="payment-methods">
 
           {methods.map(method => (
 
             <button
               key={method.id}
+              type="button"
               className={
                 paymentMethod === method.id
                   ? 'payment-method active'
                   : 'payment-method'
               }
               onClick={() =>
-                setPaymentMethod(
-                  method.id
-                )
+                setPaymentMethod(method.id)
               }
               disabled={isProcessing}
             >
+
               <span>
                 {method.icon}
               </span>
@@ -1884,7 +2012,10 @@ function PaymentModal({
 
         </div>
 
-        {/* EFECTIVO */}
+        {/* =====================================================
+            EFECTIVO
+        ===================================================== */}
+
         {paymentMethod === 'efectivo' && (
 
           <div className="cash-section">
@@ -1910,6 +2041,7 @@ function PaymentModal({
             <div className="quick-cash">
 
               <button
+                type="button"
                 onClick={() =>
                   setAmountReceived(
                     String(total)
@@ -1921,10 +2053,9 @@ function PaymentModal({
               </button>
 
               <button
+                type="button"
                 onClick={() =>
-                  setAmountReceived(
-                    '20000'
-                  )
+                  setAmountReceived('20000')
                 }
                 disabled={isProcessing}
               >
@@ -1932,10 +2063,9 @@ function PaymentModal({
               </button>
 
               <button
+                type="button"
                 onClick={() =>
-                  setAmountReceived(
-                    '50000'
-                  )
+                  setAmountReceived('50000')
                 }
                 disabled={isProcessing}
               >
@@ -1943,10 +2073,9 @@ function PaymentModal({
               </button>
 
               <button
+                type="button"
                 onClick={() =>
-                  setAmountReceived(
-                    '100000'
-                  )
+                  setAmountReceived('100000')
                 }
                 disabled={isProcessing}
               >
@@ -1956,6 +2085,7 @@ function PaymentModal({
             </div>
 
             {/* FALTA */}
+
             {missingAmount > 0 && (
 
               <div className="payment-missing">
@@ -1973,6 +2103,7 @@ function PaymentModal({
             )}
 
             {/* CAMBIO */}
+
             {paymentComplete && (
 
               <div className="payment-change">
@@ -1993,7 +2124,10 @@ function PaymentModal({
 
         )}
 
-        {/* OTROS MÉTODOS */}
+        {/* =====================================================
+            OTROS MÉTODOS
+        ===================================================== */}
+
         {paymentMethod !== 'efectivo' && (
 
           <div className="payment-confirm-info">
@@ -2006,8 +2140,7 @@ function PaymentModal({
               {
                 methods.find(
                   method =>
-                    method.id ===
-                    paymentMethod
+                    method.id === paymentMethod
                 )?.label
               }
             </strong>
@@ -2021,10 +2154,14 @@ function PaymentModal({
 
         )}
 
-        {/* BOTONES */}
+        {/* =====================================================
+            BOTONES
+        ===================================================== */}
+
         <div className="payment-actions">
 
           <button
+            type="button"
             className="payment-cancel"
             onClick={onClose}
             disabled={isProcessing}
@@ -2033,6 +2170,7 @@ function PaymentModal({
           </button>
 
           <button
+            type="button"
             className="payment-confirm"
             onClick={onConfirm}
             disabled={
@@ -2049,9 +2187,48 @@ function PaymentModal({
 
       </div>
 
+      {/* =====================================================
+          MODAL BUSCAR CLIENTE
+      ===================================================== */}
+
+      {showClientSearch && (
+        <ClientSearchModal
+          isOpen={showClientSearch}
+          onClose={() => {
+            setShowClientSearch(false);
+          }}
+          onSelect={(client) => {
+            setSelectedClient(client);
+            setShowClientSearch(false);
+          }}
+          onCreateClient={() => {
+            setShowClientSearch(false);
+            setShowClientForm(true);
+          }}
+        />
+      )}
+
+      {/* =====================================================
+          MODAL NUEVO CLIENTE
+      ===================================================== */}
+
+      {showClientForm && (
+        <ClientFormModal
+          isOpen={showClientForm}
+          onClose={() => {
+            setShowClientForm(false);
+          }}
+          onClientCreated={(client) => {
+            setSelectedClient(client);
+            setShowClientForm(false);
+          }}
+        />
+      )}
+
     </div>
   );
 }
+
 
 // =================================================================
 // VERSIÓN MOBILE
@@ -2100,7 +2277,16 @@ function CajaRegistradoraMobile({
   setShowQuickSaleModal,
   quickSaleProduct,
   setQuickSaleProduct,
-  handleAddQuickSale
+  handleAddQuickSale,
+
+  // CLIENTE
+  selectedClient,
+  setSelectedClient,
+  showClientForm,
+  setShowClientForm,
+  showClientSearch,
+  setShowClientSearch
+
 }) {
   const [showCart, setShowCart] =
     useState(false);
@@ -2245,8 +2431,8 @@ function CajaRegistradoraMobile({
                   $
                   {formatMoney(
                     product.price ??
-                      product.precio ??
-                      0
+                    product.precio ??
+                    0
                   )}
                 </p>
 
@@ -2347,7 +2533,7 @@ function CajaRegistradoraMobile({
 
                   const isQuickSale =
                     item.tipo ===
-                      'venta_rapida' ||
+                    'venta_rapida' ||
                     item.es_venta_rapida;
 
                   return (
@@ -2377,9 +2563,9 @@ function CajaRegistradoraMobile({
                           $
                           {formatMoney(
                             Number(item.price) *
-                              Number(
-                                item.cantidad
-                              )
+                            Number(
+                              item.cantidad
+                            )
                           )}
                         </p>
 
@@ -2428,7 +2614,7 @@ function CajaRegistradoraMobile({
                           disabled={
                             !isQuickSale &&
                             item.cantidad >=
-                              item.stock_tienda
+                            item.stock_tienda
                           }
                         >
                           +
@@ -2554,6 +2740,15 @@ function CajaRegistradoraMobile({
           onClose={handleClosePayment}
           onConfirm={handleCheckout}
           formatMoney={formatMoney}
+
+          // CLIENTE
+          selectedClient={selectedClient}
+          setSelectedClient={setSelectedClient}
+          showClientForm={showClientForm}
+          setShowClientForm={setShowClientForm}
+          showClientSearch={showClientSearch}
+          setShowClientSearch={setShowClientSearch}
+
         />
 
       )}
@@ -2591,6 +2786,489 @@ function ReceiptModal({
       }
     );
 
+  // =================================================================
+  // MODAL BUSCAR CLIENTE
+  // =================================================================
+
+  function ClientSearchModal({
+    onClose,
+    onSelect
+  }) {
+
+    const [search, setSearch] = useState('');
+    const [clients, setClients] = useState([]);
+    const [loading, setLoading] = useState(false);
+
+    const searchClients = async () => {
+
+      const value = search.trim();
+
+      if (!value) {
+        setClients([]);
+        return;
+      }
+
+      try {
+
+        setLoading(true);
+
+        // Si todavía no tienes una función de clientes
+        // en SupabaseService, simplemente no se realiza
+        // ninguna consulta.
+
+        if (
+          typeof SupabaseService.buscarClientes !==
+          'function'
+        ) {
+          setClients([]);
+          return;
+        }
+
+        const result =
+          await SupabaseService.buscarClientes(
+            value
+          );
+
+        setClients(
+          Array.isArray(result)
+            ? result
+            : []
+        );
+
+      } catch (error) {
+
+        console.error(
+          'Error buscando clientes:',
+          error
+        );
+
+        setClients([]);
+
+      } finally {
+
+        setLoading(false);
+
+      }
+    };
+
+    return (
+      <div className="client-modal-overlay">
+
+        <div className="client-modal">
+
+          <div className="client-modal-header">
+
+            <h2>
+              🔎 Buscar cliente
+            </h2>
+
+            <button
+              type="button"
+              onClick={onClose}
+            >
+              ✕
+            </button>
+
+          </div>
+
+          <div className="client-search-form">
+
+            <input
+              type="text"
+              placeholder="Nombre o documento..."
+              value={search}
+              onChange={event =>
+                setSearch(
+                  event.target.value
+                )
+              }
+              onKeyDown={event => {
+                if (event.key === 'Enter') {
+                  searchClients();
+                }
+              }}
+              autoFocus
+            />
+
+            <button
+              type="button"
+              onClick={searchClients}
+              disabled={loading}
+            >
+              {loading
+                ? 'Buscando...'
+                : 'Buscar'}
+            </button>
+
+          </div>
+
+          <div className="client-list">
+
+            {clients.length === 0 ? (
+
+              <div className="client-empty">
+
+                {search
+                  ? 'No se encontraron clientes.'
+                  : 'Ingrese un nombre o documento para buscar.'}
+
+              </div>
+
+            ) : (
+
+              clients.map(client => (
+
+                <button
+                  type="button"
+                  className="client-list-item"
+                  key={client.id}
+                  onClick={() =>
+                    onSelect(client)
+                  }
+                >
+
+                  <strong>
+                    {client.nombre}{' '}
+                    {client.apellido || ''}
+                  </strong>
+
+                  <span>
+                    {client.tipo_documento}{' '}
+                    {client.numero_documento}
+                  </span>
+
+                </button>
+
+              ))
+
+            )}
+
+          </div>
+
+        </div>
+
+      </div>
+    );
+  }
+
+  // =================================================================
+  // MODAL NUEVO CLIENTE
+  // =================================================================
+
+  function ClientFormModal({
+    onClose,
+    onCreated
+  }) {
+
+    const [form, setForm] = useState({
+      tipo_documento: 'CC',
+      numero_documento: '',
+      nombre: '',
+      apellido: '',
+      telefono: '',
+      correo: '',
+      direccion: ''
+    });
+
+    const [loading, setLoading] = useState(false);
+    const [error, setError] = useState('');
+
+    const handleChange = event => {
+
+      const {
+        name,
+        value
+      } = event.target;
+
+      setForm(prev => ({
+        ...prev,
+        [name]: value
+      }));
+
+    };
+
+    const handleSubmit = async event => {
+
+      event.preventDefault();
+
+      if (!form.numero_documento.trim()) {
+        setError(
+          'Ingrese el número de documento.'
+        );
+        return;
+      }
+
+      if (!form.nombre.trim()) {
+        setError(
+          'Ingrese el nombre del cliente.'
+        );
+        return;
+      }
+
+      try {
+
+        setLoading(true);
+        setError('');
+
+        if (
+          typeof SupabaseService.crearCliente !==
+          'function'
+        ) {
+
+          setError(
+            'La función crearCliente todavía no está disponible en SupabaseService.'
+          );
+
+          return;
+        }
+
+        const client =
+          await SupabaseService.crearCliente(
+            form
+          );
+
+        if (!client) {
+
+          setError(
+            'No fue posible crear el cliente.'
+          );
+
+          return;
+        }
+
+        onCreated(client);
+
+      } catch (error) {
+
+        console.error(
+          'Error creando cliente:',
+          error
+        );
+
+        setError(
+          error?.message ||
+          'No fue posible crear el cliente.'
+        );
+
+      } finally {
+
+        setLoading(false);
+
+      }
+
+    };
+
+    return (
+      <div className="client-modal-overlay">
+
+        <div className="client-modal">
+
+          <div className="client-modal-header">
+
+            <h2>
+              ➕ Nuevo cliente
+            </h2>
+
+            <button
+              type="button"
+              onClick={onClose}
+              disabled={loading}
+            >
+              ✕
+            </button>
+
+          </div>
+
+          {error && (
+
+            <div className="client-form-error">
+              {error}
+            </div>
+
+          )}
+
+          <form
+            onSubmit={handleSubmit}
+            className="client-form"
+          >
+
+            <div className="client-form-row">
+
+              <div className="client-field">
+
+                <label>
+                  Tipo documento
+                </label>
+
+                <select
+                  name="tipo_documento"
+                  value={
+                    form.tipo_documento
+                  }
+                  onChange={handleChange}
+                  disabled={loading}
+                >
+
+                  <option value="CC">
+                    Cédula de ciudadanía
+                  </option>
+
+                  <option value="CE">
+                    Cédula de extranjería
+                  </option>
+
+                  <option value="NIT">
+                    NIT
+                  </option>
+
+                  <option value="TI">
+                    Tarjeta de identidad
+                  </option>
+
+                  <option value="PAS">
+                    Pasaporte
+                  </option>
+
+                </select>
+
+              </div>
+
+              <div className="client-field">
+
+                <label>
+                  Número de documento *
+                </label>
+
+                <input
+                  type="text"
+                  name="numero_documento"
+                  value={
+                    form.numero_documento
+                  }
+                  onChange={handleChange}
+                  disabled={loading}
+                />
+
+              </div>
+
+            </div>
+
+            <div className="client-form-row">
+
+              <div className="client-field">
+
+                <label>
+                  Nombre *
+                </label>
+
+                <input
+                  type="text"
+                  name="nombre"
+                  value={form.nombre}
+                  onChange={handleChange}
+                  disabled={loading}
+                />
+
+              </div>
+
+              <div className="client-field">
+
+                <label>
+                  Apellido
+                </label>
+
+                <input
+                  type="text"
+                  name="apellido"
+                  value={form.apellido}
+                  onChange={handleChange}
+                  disabled={loading}
+                />
+
+              </div>
+
+            </div>
+
+            <div className="client-form-row">
+
+              <div className="client-field">
+
+                <label>
+                  Teléfono
+                </label>
+
+                <input
+                  type="text"
+                  name="telefono"
+                  value={form.telefono}
+                  onChange={handleChange}
+                  disabled={loading}
+                />
+
+              </div>
+
+              <div className="client-field">
+
+                <label>
+                  Correo
+                </label>
+
+                <input
+                  type="email"
+                  name="correo"
+                  value={form.correo}
+                  onChange={handleChange}
+                  disabled={loading}
+                />
+
+              </div>
+
+            </div>
+
+            <div className="client-field">
+
+              <label>
+                Dirección
+              </label>
+
+              <input
+                type="text"
+                name="direccion"
+                value={form.direccion}
+                onChange={handleChange}
+                disabled={loading}
+              />
+
+            </div>
+
+            <div className="client-form-actions">
+
+              <button
+                type="button"
+                onClick={onClose}
+                disabled={loading}
+              >
+                Cancelar
+              </button>
+
+              <button
+                type="submit"
+                disabled={loading}
+              >
+                {loading
+                  ? 'Guardando...'
+                  : 'Guardar cliente'}
+              </button>
+
+            </div>
+
+          </form>
+
+        </div>
+
+      </div>
+    );
+  }
   // ============================================================
   // DESCARGAR PDF
   // ============================================================
@@ -2623,9 +3301,8 @@ function ReceiptModal({
         doc.setFontSize(10);
 
         doc.text(
-          `Nº Factura: ${
-            sale.numero_factura ||
-            'N/A'
+          `Nº Factura: ${sale.numero_factura ||
+          'N/A'
           }`,
           20,
           yPos
@@ -2634,13 +3311,12 @@ function ReceiptModal({
         yPos += 7;
 
         doc.text(
-          `Fecha: ${
-            new Date(
-              sale.fecha ||
-                Date.now()
-            ).toLocaleString(
-              'es-CO'
-            )
+          `Fecha: ${new Date(
+            sale.fecha ||
+            Date.now()
+          ).toLocaleString(
+            'es-CO'
+          )
           }`,
           20,
           yPos
@@ -2700,8 +3376,8 @@ function ReceiptModal({
           const name =
             String(
               item.name ||
-                item.nombre ||
-                'Producto'
+              item.nombre ||
+              'Producto'
             );
 
           const quantity =
@@ -2712,14 +3388,14 @@ function ReceiptModal({
           const unitPrice =
             Number(
               item.precio_unitario ??
-                item.price ??
-                0
+              item.price ??
+              0
             );
 
           const itemSubtotal =
             Number(
               item.subtotal ??
-                unitPrice * quantity
+              unitPrice * quantity
             );
 
           doc.text(
@@ -2770,8 +3446,8 @@ function ReceiptModal({
         const subtotal =
           Number(
             sale.subtotal ??
-              sale.total ??
-              0
+            sale.total ??
+            0
           );
 
         const discount =
@@ -2828,9 +3504,8 @@ function ReceiptModal({
         // FORMA DE PAGO
         // ------------------------------------------------------
         doc.text(
-          `Forma de pago: ${
-            sale.metodo_pago ||
-            'No registrada'
+          `Forma de pago: ${sale.metodo_pago ||
+          'No registrada'
           }`,
           20,
           yPos
@@ -2868,9 +3543,8 @@ function ReceiptModal({
         // GUARDAR
         // ------------------------------------------------------
         doc.save(
-          `factura-${
-            sale.numero_factura ||
-            'venta'
+          `factura-${sale.numero_factura ||
+          'venta'
           }.pdf`
         );
 
@@ -2933,7 +3607,7 @@ function ReceiptModal({
             </strong>{' '}
             {new Date(
               sale.fecha ||
-                Date.now()
+              Date.now()
             ).toLocaleString(
               'es-CO'
             )}
@@ -2979,8 +3653,8 @@ function ReceiptModal({
                   const unitPrice =
                     Number(
                       item.precio_unitario ??
-                        item.price ??
-                        0
+                      item.price ??
+                      0
                     );
 
                   const quantity =
@@ -2991,8 +3665,8 @@ function ReceiptModal({
                   const itemSubtotal =
                     Number(
                       item.subtotal ??
-                        unitPrice *
-                          quantity
+                      unitPrice *
+                      quantity
                     );
 
                   return (
@@ -3075,33 +3749,33 @@ function ReceiptModal({
           {sale.metodo_pago ===
             'efectivo' && (
 
-            <div className="receipt-payment">
+              <div className="receipt-payment">
 
-              <div>
-                Recibido:
+                <div>
+                  Recibido:
 
-                <strong>
-                  $
-                  {formatMoney(
-                    sale.monto_recibido
-                  )}
-                </strong>
+                  <strong>
+                    $
+                    {formatMoney(
+                      sale.monto_recibido
+                    )}
+                  </strong>
+                </div>
+
+                <div>
+                  Cambio:
+
+                  <strong>
+                    $
+                    {formatMoney(
+                      sale.cambio
+                    )}
+                  </strong>
+                </div>
+
               </div>
 
-              <div>
-                Cambio:
-
-                <strong>
-                  $
-                  {formatMoney(
-                    sale.cambio
-                  )}
-                </strong>
-              </div>
-
-            </div>
-
-          )}
+            )}
 
         </div>
 
