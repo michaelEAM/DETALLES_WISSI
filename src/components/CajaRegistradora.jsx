@@ -11,6 +11,7 @@ import * as SupabaseService from '../services/SupabaseService';
 import './caja-registradora.css';
 import ClientSearchModal from './ClientSearchModal';
 import ClientFormModal from './ClientFormModal';
+import QZTrayService from "../services/QZTrayService";
 
 
 export default function CajaRegistradora({ products = [] }) {
@@ -20,8 +21,8 @@ export default function CajaRegistradora({ products = [] }) {
   // cientes
   // ============================================================
 
-const [selectedClient, setSelectedClient] =
-  useState(null);
+  const [selectedClient, setSelectedClient] =
+    useState(null);
 
   const [showClientForm, setShowClientForm] =
     useState(false);
@@ -868,6 +869,27 @@ const [selectedClient, setSelectedClient] =
       const saleData = {
         ...result,
 
+        // ========================================================
+        // CLIENTE
+        // ========================================================
+        cliente: selectedClient
+          ? {
+            id: selectedClient.id,
+            nombre: selectedClient.nombre,
+            apellido: selectedClient.apellido,
+            tipo_documento:
+              selectedClient.tipo_documento,
+            numero_documento:
+              selectedClient.numero_documento,
+            telefono:
+              selectedClient.telefono,
+            correo:
+              selectedClient.correo,
+            direccion:
+              selectedClient.direccion
+          }
+          : null,
+
         metodo_pago: paymentMethod,
 
         monto_recibido:
@@ -1049,6 +1071,8 @@ const [selectedClient, setSelectedClient] =
             Facturación y ventas
           </span>
         </div>
+
+
 
         <button
           className="btn-back"
@@ -2785,6 +2809,296 @@ function ReceiptModal({
         maximumFractionDigits: 2
       }
     );
+  // ============================================================
+  // IMPRIMIR FACTURA EN POS
+  // ============================================================
+
+  const handlePrintTicket = async () => {
+
+    try {
+
+      const ESC = '\x1B';
+      const GS = '\x1D';
+
+      const center =
+        ESC + 'a' + '\x01';
+
+      const left =
+        ESC + 'a' + '\x00';
+
+      const boldOn =
+        ESC + 'E' + '\x01';
+
+      const boldOff =
+        ESC + 'E' + '\x00';
+
+      const initialize =
+        ESC + '@';
+
+      const cut =
+        GS + 'V' + '\x00';
+
+      const separator =
+        '--------------------------------\n';
+
+      let ticket = '';
+
+      // ----------------------------------------------------------
+      // INICIALIZAR
+      // ----------------------------------------------------------
+
+      ticket += initialize;
+
+      // ----------------------------------------------------------
+      // ENCABEZADO
+      // ----------------------------------------------------------
+
+      ticket += center;
+
+      ticket += boldOn;
+      ticket += 'WISSI AMOR\n';
+      ticket += boldOff;
+      ticket += 'NIT: 1094921875-2\n';
+      ticket += boldOff;
+      ticket += 'FACTURA DE VENTA\n';
+
+      ticket += separator;
+
+      // ----------------------------------------------------------
+      // FACTURA
+      // ----------------------------------------------------------
+
+      ticket += left;
+
+      ticket +=
+        `Factura: ${sale.numero_factura || 'N/A'
+        }\n`;
+
+      ticket +=
+        `Fecha: ${new Date(
+          sale.fecha || Date.now()
+        ).toLocaleString('es-CO')
+        }\n`;
+
+      ticket += separator;
+
+      // ----------------------------------------------------------
+      // CLIENTE
+      // ----------------------------------------------------------
+
+      if (sale.cliente) {
+
+        const cliente =
+          sale.cliente;
+
+        const nombreCliente =
+          `${cliente.nombre || ''} ${cliente.apellido || ''
+            }`.trim();
+
+        if (nombreCliente) {
+
+          ticket +=
+            `Cliente: ${nombreCliente}\n`;
+        }
+
+        if (cliente.tipo_documento &&
+          cliente.numero_documento) {
+
+          ticket +=
+            `Documento: ${cliente.tipo_documento
+            } ${cliente.numero_documento
+            }\n`;
+        }
+
+        if (cliente.telefono) {
+
+          ticket +=
+            `Tel: ${cliente.telefono}\n`;
+        }
+
+        if (cliente.direccion) {
+
+          ticket +=
+            `Direccion: ${cliente.direccion
+            }\n`;
+        }
+
+        ticket += separator;
+      }
+
+      // ----------------------------------------------------------
+      // PRODUCTOS
+      // ----------------------------------------------------------
+
+      ticket += boldOn;
+      ticket += 'PRODUCTOS\n';
+      ticket += boldOff;
+
+      const items =
+        sale.items || [];
+
+      items.forEach(item => {
+
+        const name =
+          String(
+            item.name ||
+            item.nombre ||
+            'Producto'
+          );
+
+        const quantity =
+          Number(
+            item.cantidad || 0
+          );
+
+        const unitPrice =
+          Number(
+            item.precio_unitario ??
+            item.price ??
+            0
+          );
+
+        const itemSubtotal =
+          Number(
+            item.subtotal ??
+            unitPrice * quantity
+          );
+
+        ticket +=
+          `${name.substring(0, 32)}\n`;
+
+        ticket +=
+          `  ${quantity} x $${formatMoney(
+            unitPrice
+          )} = $${formatMoney(
+            itemSubtotal
+          )}\n`;
+      });
+
+      ticket += separator;
+
+      // ----------------------------------------------------------
+      // TOTALES
+      // ----------------------------------------------------------
+
+      const subtotal =
+        Number(
+          sale.subtotal ??
+          sale.total ??
+          0
+        );
+
+      const discount =
+        Number(
+          sale.descuento || 0
+        );
+
+      const total =
+        Number(
+          sale.total || 0
+        );
+
+      ticket +=
+        `Subtotal: $${formatMoney(
+          subtotal
+        )}\n`;
+
+      ticket +=
+        `Descuento: $${formatMoney(
+          discount
+        )}\n`;
+
+      ticket += boldOn;
+
+      ticket +=
+        `TOTAL: $${formatMoney(
+          total
+        )}\n`;
+
+      ticket += boldOff;
+
+      ticket += separator;
+
+      // ----------------------------------------------------------
+      // FORMA DE PAGO
+      // ----------------------------------------------------------
+
+      ticket +=
+        `Forma de pago: ${sale.metodo_pago ||
+        'No registrada'
+        }\n`;
+
+      // ----------------------------------------------------------
+      // EFECTIVO
+      // ----------------------------------------------------------
+
+      if (
+        sale.metodo_pago ===
+        'efectivo'
+      ) {
+
+        ticket +=
+          `Recibido: $${formatMoney(
+            sale.monto_recibido
+          )}\n`;
+
+        ticket +=
+          `Cambio: $${formatMoney(
+            sale.cambio
+          )}\n`;
+      }
+
+      ticket += '\n';
+
+      // ----------------------------------------------------------
+      // PIE
+      // ----------------------------------------------------------
+
+      ticket += center;
+
+ticket +=
+        'NO RESPONSABLE DEL IVA\n';
+        ticket +=
+        'NO SE DISCRIMINA IVA\n';
+      ticket +=
+        'Gracias por su compra\n';
+
+      ticket +=
+        'WISSI AMOR\n';
+
+      ticket +=
+        '\n\n\n';
+
+      // ----------------------------------------------------------
+      // CORTE
+      // ----------------------------------------------------------
+
+      ticket += cut;
+
+      await QZTrayService.imprimir(
+        ticket
+      );
+
+      alert(
+        '✅ Factura enviada a la impresora POS.'
+      );
+
+    } catch (error) {
+
+      console.error(
+        'Error imprimiendo factura:',
+        error
+      );
+
+      alert(
+        `❌ No fue posible imprimir la factura.\n\n${error?.message ||
+        'Verifique que QZ Tray esté abierto y que la impresora POS esté disponible.'
+        }`
+      );
+    }
+  };
+
+
 
   // =================================================================
   // MODAL BUSCAR CLIENTE
@@ -3310,24 +3624,101 @@ function ReceiptModal({
 
         yPos += 7;
 
-        doc.text(
-          `Fecha: ${new Date(
-            sale.fecha ||
-            Date.now()
-          ).toLocaleString(
-            'es-CO'
-          )
-          }`,
-          20,
-          yPos
-        );
+       doc.text(
+  `Fecha: ${new Date(
+    sale.fecha ||
+    Date.now()
+  ).toLocaleString(
+    'es-CO'
+  )
+  }`,
+  20,
+  yPos
+);
 
-        yPos += 12;
+yPos += 10;
 
-        // ------------------------------------------------------
-        // TABLA
-        // ------------------------------------------------------
-        doc.setFontSize(9);
+// ------------------------------------------------------
+// DATOS DEL CLIENTE
+// ------------------------------------------------------
+
+if (sale.cliente) {
+
+  const cliente = sale.cliente;
+
+  const nombreCliente =
+    `${cliente.nombre || ''} ${
+      cliente.apellido || ''
+    }`.trim();
+
+  doc.setFontSize(10);
+
+  doc.setFont(undefined, 'bold');
+
+  doc.text(
+    'DATOS DEL CLIENTE',
+    20,
+    yPos
+  );
+
+  doc.setFont(undefined, 'normal');
+
+  yPos += 7;
+
+  if (nombreCliente) {
+
+    doc.text(
+      `Nombre: ${nombreCliente}`,
+      20,
+      yPos
+    );
+
+    yPos += 6;
+  }
+
+  if (cliente.tipo_documento) {
+
+    doc.text(
+      `Tipo documento: ${
+        cliente.tipo_documento
+      }`,
+      20,
+      yPos
+    );
+
+    yPos += 6;
+  }
+
+  if (cliente.numero_documento) {
+
+    doc.text(
+      `Número documento: ${
+        cliente.numero_documento
+      }`,
+      20,
+      yPos
+    );
+
+    yPos += 6;
+  }
+
+  yPos += 5;
+
+  doc.line(
+    20,
+    yPos,
+    200,
+    yPos
+  );
+
+  yPos += 8;
+}
+
+// ------------------------------------------------------
+// TABLA
+// ------------------------------------------------------
+
+doc.setFontSize(9);
 
         doc.text(
           'Producto',
@@ -3784,11 +4175,17 @@ function ReceiptModal({
 
           <button
             className="btn-download-pdf"
-            onClick={
-              handleDownloadPDF
-            }
+            onClick={handleDownloadPDF}
           >
             📄 Descargar factura PDF
+          </button>
+
+          <button
+            type="button"
+            className="btn-print-ticket"
+            onClick={handlePrintTicket}
+          >
+            🖨️ Imprimir factura
           </button>
 
           <button
