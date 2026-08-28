@@ -1860,11 +1860,14 @@ function PaymentModal({
       icon: '💵',
       label: 'Efectivo'
     },
+
+    /* No se esta recibiendo tarjeta por ahora
     {
       id: 'tarjeta',
       icon: '💳',
       label: 'Tarjeta'
     },
+    */
     {
       id: 'nequi',
       icon: '📱',
@@ -2045,7 +2048,7 @@ function PaymentModal({
           <div className="cash-section">
 
             <label>
-              ¿Cuánto dinero recibe?
+              ¿Valor recibido?
             </label>
 
             <input
@@ -2057,7 +2060,7 @@ function PaymentModal({
                   event.target.value
                 )
               }
-              placeholder="Ej: 50000"
+              placeholder="Recibí"
               autoFocus
               disabled={isProcessing}
             />
@@ -2066,6 +2069,7 @@ function PaymentModal({
 
               <button
                 type="button"
+                className="boton"
                 onClick={() =>
                   setAmountReceived(
                     String(total)
@@ -2078,6 +2082,40 @@ function PaymentModal({
 
               <button
                 type="button"
+                className="boton"
+                onClick={() =>
+                  setAmountReceived('2000')
+                }
+                disabled={isProcessing}
+              >
+                $2.000
+              </button>
+
+              <button
+                type="button"
+                className="boton"
+                onClick={() =>
+                  setAmountReceived('5000')
+                }
+                disabled={isProcessing}
+              >
+                $5.000
+              </button>
+
+              <button
+                type="button"
+                className="boton"
+                onClick={() =>
+                  setAmountReceived('10000')
+                }
+                disabled={isProcessing}
+              >
+                $10.000
+              </button>
+
+              <button
+                type="button"
+                className="boton"
                 onClick={() =>
                   setAmountReceived('20000')
                 }
@@ -2088,6 +2126,7 @@ function PaymentModal({
 
               <button
                 type="button"
+                className="boton"
                 onClick={() =>
                   setAmountReceived('50000')
                 }
@@ -2098,6 +2137,7 @@ function PaymentModal({
 
               <button
                 type="button"
+                className="boton"
                 onClick={() =>
                   setAmountReceived('100000')
                 }
@@ -3056,9 +3096,9 @@ function ReceiptModal({
 
       ticket += center;
 
-ticket +=
+      ticket +=
         'NO RESPONSABLE DEL IVA\n';
-        ticket +=
+      ticket +=
         'NO SE DISCRIMINA IVA\n';
       ticket +=
         'Gracias por su compra\n';
@@ -3624,101 +3664,98 @@ ticket +=
 
         yPos += 7;
 
-       doc.text(
-  `Fecha: ${new Date(
-    sale.fecha ||
-    Date.now()
-  ).toLocaleString(
-    'es-CO'
-  )
-  }`,
-  20,
-  yPos
-);
+        doc.text(
+          `Fecha: ${new Date(
+            sale.fecha ||
+            Date.now()
+          ).toLocaleString(
+            'es-CO'
+          )
+          }`,
+          20,
+          yPos
+        );
 
-yPos += 10;
+        yPos += 10;
 
-// ------------------------------------------------------
-// DATOS DEL CLIENTE
-// ------------------------------------------------------
+        // ------------------------------------------------------
+        // DATOS DEL CLIENTE
+        // ------------------------------------------------------
 
-if (sale.cliente) {
+        if (sale.cliente) {
 
-  const cliente = sale.cliente;
+          const cliente = sale.cliente;
 
-  const nombreCliente =
-    `${cliente.nombre || ''} ${
-      cliente.apellido || ''
-    }`.trim();
+          const nombreCliente =
+            `${cliente.nombre || ''} ${cliente.apellido || ''
+              }`.trim();
 
-  doc.setFontSize(10);
+          doc.setFontSize(10);
 
-  doc.setFont(undefined, 'bold');
+          doc.setFont(undefined, 'bold');
 
-  doc.text(
-    'DATOS DEL CLIENTE',
-    20,
-    yPos
-  );
+          doc.text(
+            'DATOS DEL CLIENTE',
+            20,
+            yPos
+          );
 
-  doc.setFont(undefined, 'normal');
+          doc.setFont(undefined, 'normal');
 
-  yPos += 7;
+          yPos += 7;
 
-  if (nombreCliente) {
+          if (nombreCliente) {
 
-    doc.text(
-      `Nombre: ${nombreCliente}`,
-      20,
-      yPos
-    );
+            doc.text(
+              `Nombre: ${nombreCliente}`,
+              20,
+              yPos
+            );
 
-    yPos += 6;
-  }
+            yPos += 6;
+          }
 
-  if (cliente.tipo_documento) {
+          if (cliente.tipo_documento) {
 
-    doc.text(
-      `Tipo documento: ${
-        cliente.tipo_documento
-      }`,
-      20,
-      yPos
-    );
+            doc.text(
+              `Tipo documento: ${cliente.tipo_documento
+              }`,
+              20,
+              yPos
+            );
 
-    yPos += 6;
-  }
+            yPos += 6;
+          }
 
-  if (cliente.numero_documento) {
+          if (cliente.numero_documento) {
 
-    doc.text(
-      `Número documento: ${
-        cliente.numero_documento
-      }`,
-      20,
-      yPos
-    );
+            doc.text(
+              `Número documento: ${cliente.numero_documento
+              }`,
+              20,
+              yPos
+            );
 
-    yPos += 6;
-  }
+            yPos += 6;
+          }
 
-  yPos += 5;
+          yPos += 5;
 
-  doc.line(
-    20,
-    yPos,
-    200,
-    yPos
-  );
+          doc.line(
+            20,
+            yPos,
+            200,
+            yPos
+          );
 
-  yPos += 8;
-}
+          yPos += 8;
+        }
 
-// ------------------------------------------------------
-// TABLA
-// ------------------------------------------------------
+        // ------------------------------------------------------
+        // TABLA
+        // ------------------------------------------------------
 
-doc.setFontSize(9);
+        doc.setFontSize(9);
 
         doc.text(
           'Producto',
