@@ -719,6 +719,10 @@
 
 /*Botones de la venta rapida*/
 
+.quick-sale-actions{
+  margin-top: 20px;
+}
+
 .quick-sale-cancel{
    background-color: #4a90e2;;   /* gris */
   color: #fff;
