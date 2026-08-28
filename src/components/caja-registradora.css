@@ -717,6 +717,28 @@
   font-size: 14px;
 }
 
+/*Botones de la venta rapida*/
+
+.quick-sale-cancel{
+   background-color: #4a90e2;;   /* gris */
+  color: #fff;
+  padding: 10px 20px;
+  border: none;
+  border-radius: 5px;
+  cursor: pointer;
+  margin-right: 10px; 
+}
+
+.quick-sale-confirm {
+  background-color: #4a90e2; /* azul */
+  color: #fff;
+  padding: 10px 20px;
+  border: none;
+  border-radius: 5px;
+  cursor: pointer;
+}
+
+
 /* ═══════════════════════════════════════════════════════════ */
 /* MODAL DE FACTURA */
 /* ═══════════════════════════════════════════════════════════ */
