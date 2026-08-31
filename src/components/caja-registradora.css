@@ -288,6 +288,7 @@
     opacity: 0;
     transform: translateY(-10px);
   }
+
   to {
     opacity: 1;
     transform: translateY(0);
@@ -716,6 +717,81 @@
   cursor: pointer;
   font-size: 14px;
 }
+
+/*Botones de la venta rapida*/
+
+.quick-sale-actions {
+  margin-top: 20px;
+}
+
+.quick-sale-cancel {
+  background-color: #4a90e2;
+  color: #fff;
+  padding: 10px 20px;
+  border: none;
+  border-radius: 5px;
+  cursor: pointer;
+  margin-right: 10px;
+}
+
+.quick-sale-confirm {
+  background-color: #4a90e2;
+  color: #fff;
+  padding: 10px 20px;
+  border: none;
+  border-radius: 5px;
+  cursor: pointer;
+}
+
+/*CAMPOS DE TEXTO FORMULARIO VENTA RAPIDA*/
+
+.quick-sale-form {
+  font-weight: bold;
+}
+
+/*BOTONES DE COBRAR VENTA*/
+
+.boton {
+  background-color: #4a90e2;
+  color: white;
+  padding: 6px 8px;
+  margin: 2px;
+  margin-top:10px;
+  border: none;
+  border-radius: 3px;
+  cursor: pointer;
+  font-size: 12px;
+  font-weight: bold;
+  
+}
+
+.payment-cancel{
+  background-color: #4a90e2;
+  color: white;
+  padding: 6px 8px;
+  margin: 2px;
+  margin-top:10px;
+  border: none;
+  border-radius: 3px;
+  cursor: pointer;
+  font-size: 12px;
+  font-weight: bold;
+}
+
+.payment-confirm{
+  background-color: #4a90e2;
+  color: white;
+  padding: 6px 8px;
+  margin: 2px;
+  margin-top:10px;
+  border: none;
+  border-radius: 3px;
+  cursor: pointer;
+  font-size: 12px;
+  font-weight: bold;
+}
+
+
 
 /* ═══════════════════════════════════════════════════════════ */
 /* MODAL DE FACTURA */
