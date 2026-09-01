@@ -726,15 +726,12 @@
   font-size: 14px;
 }
 
-/*.quick-sale-modal {
-
+.quick-sale-modal {
   position: absolute;
- o fixed si quieres que se quede fijo
-  top: 470px;
-   distancia desde arriba 
+  top: 475px;
   left: 50%;
   transform: translateX(-50%);
-}*/
+}
 
 .quick-sale-header {
   position: relative;
@@ -784,7 +781,7 @@
 }
 
 .quick-sale-cancel {
-  background-color: #6c757d;
+  background-color: #007bff;
   color: #fff;
   padding: 10px 20px;
   border-radius: 6px;
@@ -815,19 +812,15 @@
 .payment-modal {
   background: #fff;
   border-radius: 12px;
-  box-shadow: 0 8px 20px rgba(0,0,0,0.2);
-  width: 90%;          /* ocupa casi todo el ancho */
-  max-width: 700px;    /* límite para que no se desborde */
-  margin: 40px auto;   /* lo centra horizontalmente */
+  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.2);
+  width: 90%;
+  max-width: 700px;
+  margin: 15px auto;
   padding: 40px 50px;
-  
   display: flex;
   flex-direction: column;
   gap: 25px;
 }
-
-
-
 
 .boton {
   background-color: #4a90e2;
@@ -842,6 +835,8 @@
   font-weight: bold;
 
 }
+
+
 
 .payment-cancel {
   background-color: #4a90e2;

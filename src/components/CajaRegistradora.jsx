@@ -1891,18 +1891,10 @@ function PaymentModal({
             <h2>
               💰 Cobrar venta
             </h2>
-
             <span>
               Seleccione la forma de pago
             </span>
           </div>
-
-          <button
-            onClick={onClose}
-            disabled={isProcessing}
-          >
-          </button>
-
         </div>
 
         {/* =====================================================
