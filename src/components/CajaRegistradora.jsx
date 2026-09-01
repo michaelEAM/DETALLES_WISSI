@@ -1618,15 +1618,6 @@ function QuickSaleModal({
               Producto no registrado en inventario
             </span>
           </div>
-
-          <button
-            type="button"
-            onClick={onClose}
-            disabled={isProcessing}
-          >
-            ✕
-          </button>
-
         </div>
 
         {/* ======================================================
@@ -1910,7 +1901,6 @@ function PaymentModal({
             onClick={onClose}
             disabled={isProcessing}
           >
-            ✕
           </button>
 
         </div>
