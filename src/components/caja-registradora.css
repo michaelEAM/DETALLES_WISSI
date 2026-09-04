@@ -55,7 +55,7 @@
   gap: 16px;
   padding: 16px;
   flex: 1;
-  overflow: hidden;
+  overflow: visible;
 }
 
 /* ─────────────────────────────────────────────────────────── */
@@ -165,7 +165,22 @@
   cursor: pointer;
   transition: all 0.2s;
 }
+.quick-sale-wrapper {
+  position: relative;
+  display: inline-block;
+}
 
+.quick-sale-inline {
+  width: 100%;
+  margin-top: 15px;
+  margin-bottom: 20px;
+  box-sizing: border-box;
+}
+
+.quick-sale-box {
+  width: 100%;
+  box-sizing: border-box;
+}
 .caja-product-card:hover {
   border-color: #667eea;
   box-shadow: 0 2px 8px rgba(102, 126, 234, 0.15);
@@ -734,16 +749,12 @@
 }
 
 .quick-sale-header {
-  position: relative;
-  top: 125px;
   display: flex;
   justify-content: center;
   gap: 25px;
 }
 
 .quick-sale-info {
-  position: relative;
-  top: 110px;
   display: flex;
   justify-content: center;
   gap: 25px;
@@ -754,9 +765,11 @@
   background-color: #ffffff;
   border-radius: 12px;
   box-shadow: 0 8px 20px #00000033;
-  padding: 110px 60px 60px 60px;
+  padding: 30px 60px 40px 60px;
   width: 700px;
+  max-width: 100%;
   margin: 0 auto;
+  box-sizing: border-box;
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -788,10 +801,7 @@
   border: none;
 }
 
-.quick-sale-form {
-  text-align: center;
-  font-weight: bold;
-}
+
 
 /*BOTONES DE COBRAR VENTA*/
 
