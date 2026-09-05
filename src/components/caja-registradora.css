@@ -750,8 +750,12 @@
 
 .quick-sale-header {
   display: flex;
-  justify-content: center;
+  justify-content: left;
   gap: 25px;
+}
+
+.quick-sale-text{
+  font-weight: lighter;
 }
 
 .quick-sale-info {
@@ -772,15 +776,16 @@
   box-sizing: border-box;
   display: flex;
   flex-direction: column;
-  align-items: center;
+  align-items: left;
+  font-weight: bold;
 }
 
 .quick-sale-actions {
 
   position: relative;
-  top: -45px;
+  top: 20px;
   display: flex;
-  justify-content: center;
+  justify-content: auto;
   gap: 25px;
 }
 
@@ -799,6 +804,11 @@
   padding: 10px 20px;
   border-radius: 6px;
   border: none;
+}
+
+.btn-quick-sale{
+  background-color: cornflowerblue;
+  color:white;
 }
 
 
