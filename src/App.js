@@ -12,6 +12,7 @@ import { CartProvider } from './contexts/CartContext';
 import * as SupabaseService from './services/SupabaseService';
 import DataNormalizer from './utils/DataNormalizer';
 import AsistenteIA from './components/AsistenteIA';
+import Reporte from "./components/Reporte";
 
 function App() {
   const [products, setProducts] = useState([]);
@@ -220,6 +221,10 @@ function App() {
 
               {/*  Login */}
               <Route path="/login" element={<Login onLogin={handleLogin} />} />
+
+              
+              {/*  Reporte */}
+              <Route path="/reporte" element={<Reporte />} />
               
               {/*  Rutas protegidas - solo para administradores */}
               <Route path="/dashboard" element={
