@@ -44,6 +44,15 @@ export default function Home() {
             <span className="home-btn-icon">🔐</span>
             <span className="home-btn-text">Login</span>
           </button>
+
+          <button
+            className="home-btn home-btn-login"
+            onClick={() => navigate('/reporte')}
+          >
+            <span className="home-btn-icon">📊</span>
+            <span className="home-btn-text">Reportes</span>
+          </button>
+
         </div>
       </div>
     </div>

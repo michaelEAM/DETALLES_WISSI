@@ -3,10 +3,18 @@
 /* ═══════════════════════════════════════════════════════════ */
 
 .caja-container {
+  background: #fff;
+  border-radius: 12px;
+  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.2);
+  width: 100%;
+  /* ocupa todo el ancho disponible */
+  min-height: 500px;
+  /* altura mínima más grande */
+  padding: 30px 40px;
+  /* espacio interno */
   display: flex;
   flex-direction: column;
-  height: 100vh;
-  background: #f5f5f5;
+  justify-content: flex-start;
 }
 
 .caja-header {
@@ -47,7 +55,7 @@
   gap: 16px;
   padding: 16px;
   flex: 1;
-  overflow: hidden;
+  overflow: visible;
 }
 
 /* ─────────────────────────────────────────────────────────── */
@@ -157,7 +165,22 @@
   cursor: pointer;
   transition: all 0.2s;
 }
+.quick-sale-wrapper {
+  position: relative;
+  display: inline-block;
+}
 
+.quick-sale-inline {
+  width: 100%;
+  margin-top: 15px;
+  margin-bottom: 20px;
+  box-sizing: border-box;
+}
+
+.quick-sale-box {
+  width: 100%;
+  box-sizing: border-box;
+}
 .caja-product-card:hover {
   border-color: #667eea;
   box-shadow: 0 2px 8px rgba(102, 126, 234, 0.15);
@@ -718,59 +741,129 @@
   font-size: 14px;
 }
 
-/*Botones de la venta rapida*/
-
-.quick-sale-actions {
-  margin-top: 20px;
+.quick-sale-modal {
+  position: absolute;
+  top: 475px;
+  left: 50%;
+  transform: translateX(-50%);
 }
 
-.quick-sale-cancel {
-  background-color: #4a90e2;
-  color: #fff;
-  padding: 10px 20px;
-  border: none;
-  border-radius: 5px;
-  cursor: pointer;
-  margin-right: 10px;
+.quick-sale-header {
+  display: flex;
+  justify-content: left;
+  gap: 25px;
 }
 
-.quick-sale-confirm {
-  background-color: #4a90e2;
-  color: #fff;
-  padding: 10px 20px;
-  border: none;
-  border-radius: 5px;
-  cursor: pointer;
+.quick-sale-text{
+  font-weight: lighter;
+}
+
+.quick-sale-info {
+  display: flex;
+  justify-content: center;
+  gap: 25px;
 }
 
 /*CAMPOS DE TEXTO FORMULARIO VENTA RAPIDA*/
-
 .quick-sale-form {
+  background-color: #ffffff;
+  border-radius: 12px;
+  box-shadow: 0 8px 20px #00000033;
+  padding: 30px 60px 40px 60px;
+  width: 700px;
+  max-width: 100%;
+  margin: 0 auto;
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  align-items: left;
   font-weight: bold;
 }
 
+.quick-sale-actions {
+
+  position: relative;
+  top: 20px;
+  display: flex;
+  justify-content: auto;
+  gap: 25px;
+}
+
+.quick-sale-confirm {
+  background-color: #007bff;
+
+  color: #fff;
+  padding: 10px 20px;
+  border-radius: 6px;
+  border: none;
+}
+
+.quick-sale-cancel {
+  background-color: #007bff;
+  color: #fff;
+  padding: 10px 20px;
+  border-radius: 6px;
+  border: none;
+}
+
+.btn-quick-sale{
+  background-color: cornflowerblue;
+  color:white;
+}
+
+
+
 /*BOTONES DE COBRAR VENTA*/
+
+/*.payment-header {
+  text-align: center;
+  font-size: 2rem;
+  font-weight: bold;
+  margin-bottom: 20px;
+}
+
+.payment-total {
+  text-align: center;
+  font-size: 1.5rem;
+  font-weight: bold;
+  margin: 20px 0;
+}*/
+
+.payment-modal {
+  background: #fff;
+  border-radius: 12px;
+  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.2);
+  width: 90%;
+  max-width: 700px;
+  margin: 15px auto;
+  padding: 40px 50px;
+  display: flex;
+  flex-direction: column;
+  gap: 25px;
+}
 
 .boton {
   background-color: #4a90e2;
   color: white;
   padding: 6px 8px;
   margin: 2px;
-  margin-top:10px;
+  margin-top: 10px;
   border: none;
   border-radius: 3px;
   cursor: pointer;
   font-size: 12px;
   font-weight: bold;
-  
+
 }
 
-.payment-cancel{
+
+
+.payment-cancel {
   background-color: #4a90e2;
   color: white;
   padding: 6px 8px;
   margin: 2px;
-  margin-top:10px;
+  margin-top: 10px;
   border: none;
   border-radius: 3px;
   cursor: pointer;
@@ -778,12 +871,12 @@
   font-weight: bold;
 }
 
-.payment-confirm{
+.payment-confirm {
   background-color: #4a90e2;
   color: white;
   padding: 6px 8px;
   margin: 2px;
-  margin-top:10px;
+  margin-top: 10px;
   border: none;
   border-radius: 3px;
   cursor: pointer;

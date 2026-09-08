@@ -1103,14 +1103,36 @@ export default function CajaRegistradora({ products = [] }) {
               </span>
             </div>
 
-            <button
-              className="btn-quick-sale"
-              onClick={() =>
-                setShowQuickSaleModal(true)
-              }
-            >
-              ⚡ Venta rápida
-            </button>
+            <div className="quick-sale-wrapper">
+
+              {/* BOTÓN VENTA RÁPIDA */}
+              <button
+                className="btn-quick-sale"
+                onClick={() =>
+                  setShowQuickSaleModal(true)
+                }
+              >
+                ⚡ Venta rápida
+              </button>
+
+              {/* FORMULARIO DEBAJO DEL BOTÓN */}
+              {showQuickSaleModal && (
+                <div className="quick-sale-inline">
+
+                  <QuickSaleModal
+                    product={quickSaleProduct}
+                    setProduct={setQuickSaleProduct}
+                    onClose={() => {
+                      setShowQuickSaleModal(false);
+                    }}
+                    onConfirm={handleAddQuickSale}
+                    isProcessing={isProcessing}
+                  />
+
+                </div>
+              )}
+
+            </div>
 
           </div>
 
@@ -1509,21 +1531,6 @@ export default function CajaRegistradora({ products = [] }) {
 
       </div>
 
-      {/* ========================================================
-          MODAL VENTA RÁPIDA
-      ======================================================== */}
-      {showQuickSaleModal && (
-        <QuickSaleModal
-          product={quickSaleProduct}
-          setProduct={setQuickSaleProduct}
-          onClose={() => {
-            setShowQuickSaleModal(false);
-            resetQuickSaleForm();
-          }}
-          onConfirm={handleAddQuickSale}
-          isProcessing={isProcessing}
-        />
-      )}
 
       {/* ========================================================
           MODAL DE PAGO
@@ -1574,9 +1581,6 @@ export default function CajaRegistradora({ products = [] }) {
   );
 }
 
-// =================================================================
-// MODAL VENTA RÁPIDA
-// =================================================================
 
 // =================================================================
 // MODAL VENTA RÁPIDA
@@ -1599,195 +1603,180 @@ function QuickSaleModal({
   ];
 
   return (
-    <div className="quick-sale-overlay">
 
-      <div className="quick-sale-modal">
+    <div className="quick-sale-box">
 
-        {/* ======================================================
+      {/* ======================================================
             HEADER
         ====================================================== */}
 
-        <div className="quick-sale-header">
 
-          <div>
-            <h2>
-              ⚡ Venta rápida
-            </h2>
 
-            <span>
-              Producto no registrado en inventario
-            </span>
-          </div>
-
-          <button
-            type="button"
-            onClick={onClose}
-            disabled={isProcessing}
-          >
-            ✕
-          </button>
-
-        </div>
-
-        {/* ======================================================
-            INFORMACIÓN
-        ====================================================== */}
-
-        <div className="quick-sale-info">
-
-          <p>
-            Este producto se registrará únicamente
-            en esta venta y <strong>no afectará el inventario</strong>.
-          </p>
-
-        </div>
-
-        {/* ======================================================
+      {/* ======================================================
             FORMULARIO
         ====================================================== */}
 
-        <div className="quick-sale-form">
+      <div className="quick-sale-form">
 
-          {/* CATEGORÍA */}
+        {/* CATEGORÍA */}
 
-          <div className="quick-sale-field">
+        <div className="quick-sale-field">
+          <div className="quick-sale-header">
 
-            <label>
-              Categoría *
-            </label>
+            <div className="quick-sale-text">
+              <h2>
+                ⚡ Venta rápida
+              </h2>
+              Producto no registrado en inventario
+            </div>
+          </div>
 
-            <select
-              value={product.categoria}
-              onChange={event =>
-                setProduct(prev => ({
-                  ...prev,
-                  categoria: event.target.value
-                }))
-              }
-              disabled={isProcessing}
-            >
+          {/* ======================================================
+            INFORMACIÓN
+        ====================================================== */}
 
-              <option value="">
-                Seleccione una categoría
-              </option>
+          <div className="quick-sale-text">
 
-              {categorias.map(categoria => (
-
-                <option
-                  key={categoria}
-                  value={categoria}
-                >
-                  {categoria}
-                </option>
-
-              ))}
-
-            </select>
+            <p>
+              Este producto se registrará únicamente
+              en esta venta y <strong>no afectará el inventario</strong>.
+            </p>
 
           </div>
 
-          {/* NOMBRE */}
+          <label>
+            Categoría *
+          </label>
+
+          <select
+            value={product.categoria}
+            onChange={event =>
+              setProduct(prev => ({
+                ...prev,
+                categoria: event.target.value
+              }))
+            }
+            disabled={isProcessing}
+          >
+
+            <option value="">
+              Seleccione una categoría
+            </option>
+
+            {categorias.map(categoria => (
+
+              <option
+                key={categoria}
+                value={categoria}
+              >
+                {categoria}
+              </option>
+
+            ))}
+
+          </select>
+
+        </div>
+
+        {/* NOMBRE */}
+
+        <div className="quick-sale-field">
+
+          <label>
+            Nombre del producto *
+          </label>
+
+          <input
+            type="text"
+            placeholder="Ej: Globo número 5"
+            value={product.nombre}
+            onChange={event =>
+              setProduct(prev => ({
+                ...prev,
+                nombre: event.target.value
+              }))
+            }
+            disabled={isProcessing}
+            autoFocus
+          />
+
+        </div>
+
+        {/* CANTIDAD */}
+
+        <div className="quick-sale-row">
 
           <div className="quick-sale-field">
 
             <label>
-              Nombre del producto *
+              Cantidad *
             </label>
 
             <input
-              type="text"
-              placeholder="Ej: Globo número 5"
-              value={product.nombre}
+              type="number"
+              min="1"
+              value={product.cantidad}
               onChange={event =>
                 setProduct(prev => ({
                   ...prev,
-                  nombre: event.target.value
+                  cantidad: event.target.value
                 }))
               }
               disabled={isProcessing}
-              autoFocus
             />
 
           </div>
 
-          {/* CANTIDAD */}
+          {/* PRECIO */}
 
-          <div className="quick-sale-row">
+          <div className="quick-sale-field">
 
-            <div className="quick-sale-field">
+            <label>
+              Precio unitario *
+            </label>
 
-              <label>
-                Cantidad *
-              </label>
-
-              <input
-                type="number"
-                min="1"
-                value={product.cantidad}
-                onChange={event =>
-                  setProduct(prev => ({
-                    ...prev,
-                    cantidad: event.target.value
-                  }))
-                }
-                disabled={isProcessing}
-              />
-
-            </div>
-
-            {/* PRECIO */}
-
-            <div className="quick-sale-field">
-
-              <label>
-                Precio unitario *
-              </label>
-
-              <input
-                type="number"
-                min="1"
-                placeholder="Ej: 10000"
-                value={product.precio}
-                onChange={event =>
-                  setProduct(prev => ({
-                    ...prev,
-                    precio: event.target.value
-                  }))
-                }
-                disabled={isProcessing}
-              />
-
-            </div>
+            <input
+              type="number"
+              min="1"
+              placeholder="Ej: 10000"
+              value={product.precio}
+              onChange={event =>
+                setProduct(prev => ({
+                  ...prev,
+                  precio: event.target.value
+                }))
+              }
+              disabled={isProcessing}
+            />
 
           </div>
 
-          {/* ==================================================
+        </div>
+
+        {/* ==================================================
               TOTAL
           ================================================== */}
 
-          {Number(product.cantidad) > 0 &&
-            Number(product.precio) > 0 && (
+        {Number(product.cantidad) > 0 &&
+          Number(product.precio) > 0 && (
 
-              <div className="quick-sale-total">
+            <div className="quick-sale-total">
 
-                <span>
-                  Total:
-                </span>
+              <span>
+                Total:
+              </span>
 
-                <strong>
-                  $
-                  {(
-                    Number(product.cantidad) *
-                    Number(product.precio)
-                  ).toLocaleString('es-CO')}
-                </strong>
+              <strong>
+                $
+                {(
+                  Number(product.cantidad) *
+                  Number(product.precio)
+                ).toLocaleString('es-CO')}
+              </strong>
 
-              </div>
+            </div>
 
-            )}
-
-        </div>
-
+          )}
         {/* ======================================================
             BOTONES
         ====================================================== */}
@@ -1815,16 +1804,16 @@ function QuickSaleModal({
           </button>
 
         </div>
-
       </div>
 
+
+
     </div>
+
+
   );
 }
 
-// =================================================================
-// MODAL DE PAGO
-// =================================================================
 
 // =================================================================
 // MODAL DE PAGO
@@ -1863,11 +1852,11 @@ function PaymentModal({
 
     /* No se esta recibiendo tarjeta por ahora
     {
-      id: 'tarjeta',
+        id: 'tarjeta',
       icon: '💳',
       label: 'Tarjeta'
     },
-    */
+      */
     {
       id: 'nequi',
       icon: '📱',
@@ -1900,19 +1889,10 @@ function PaymentModal({
             <h2>
               💰 Cobrar venta
             </h2>
-
             <span>
               Seleccione la forma de pago
             </span>
           </div>
-
-          <button
-            onClick={onClose}
-            disabled={isProcessing}
-          >
-            ✕
-          </button>
-
         </div>
 
         {/* =====================================================
@@ -2382,15 +2362,32 @@ function CajaRegistradoraMobile({
 
       </header>
 
-      {/* BOTÓN VENTA RÁPIDA */}
-      <button
-        className="btn-quick-sale"
-        onClick={() =>
-          setShowQuickSaleModal(true)
-        }
-      >
-        ⚡ Venta rápida
-      </button>
+      <div className="quick-sale-wrapper">
+
+        {/* BOTÓN VENTA RÁPIDA */}
+        <button
+          className="btn-quick-sale"
+          onClick={() => setShowQuickSaleModal(true)}
+        >
+          ⚡ Venta rápida
+        </button>
+
+        {/* VENTA RÁPIDA DEBAJO DEL BOTÓN */}
+        {showQuickSaleModal && (
+          <div className="quick-sale-inline">
+            <QuickSaleModal
+              product={quickSaleProduct}
+              setProduct={setQuickSaleProduct}
+              onClose={() => {
+                setShowQuickSaleModal(false);
+              }}
+              onConfirm={handleAddQuickSale}
+              isProcessing={isProcessing}
+            />
+          </div>
+        )}
+
+      </div>
 
       {/* BUSCADOR */}
       <div className="caja-mobile-search">
@@ -2774,18 +2771,8 @@ function CajaRegistradoraMobile({
 
       )}
 
-      {/* VENTA RÁPIDA MOBILE */}
-      {showQuickSaleModal && (
-        <QuickSaleModal
-          product={quickSaleProduct}
-          setProduct={setQuickSaleProduct}
-          onClose={() =>
-            setShowQuickSaleModal(false)
-          }
-          onConfirm={handleAddQuickSale}
-          isProcessing={isProcessing}
-        />
-      )}
+
+
 
       {/* PAGO */}
       {showPaymentModal && (
