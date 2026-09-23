@@ -1,4 +1,5 @@
 import React, { useEffect, useState, memo } from 'react';
+import { Html5QrcodeScanner } from 'html5-qrcode';
 import { useCart } from '../contexts/CartContext';
 import Cart from './Cart';
 import './product-styles.css';
@@ -6,7 +7,9 @@ import './product-styles.css';
 const ProductList = memo(function ProductList({ products = [], categories = [] }) {
   const [modalSrc, setModalSrc] = useState(null);
   const [query, setQuery] = useState('');
+  const [queryMode, setQueryMode] = useState('producto'); // 🔹 modo de búsqueda
   const [messageCart, setMessageCart] = useState(null);
+  const [showScanner, setShowScanner] = useState(false); // 🔹 estado del escáner
   const { addToCart } = useCart();
 
   useEffect(() => {
@@ -17,13 +20,10 @@ const ProductList = memo(function ProductList({ products = [], categories = [] }
     return () => window.removeEventListener('keydown', onKey);
   }, []);
 
-  /**
-   * Manejar agregar producto al carrito
-   */
   function handleAddToCart(product) {
     try {
       const stockBodega = product.stock_bodega || 0;
-      
+
       if (stockBodega <= 0) {
         setMessageCart({
           type: 'error',
@@ -56,24 +56,49 @@ const ProductList = memo(function ProductList({ products = [], categories = [] }
     setModalSrc(null);
   }
 
+
+  function handleScanClick() {
+    setShowScanner(true);
+    setTimeout(() => {
+      const readerElement = document.getElementById("reader");
+      if (!readerElement) return; // evita el error si aún no existe
+
+      const scanner = new Html5QrcodeScanner("reader", { fps: 10, qrbox: 250 });
+
+      scanner.render(
+        (decodedText) => {
+          setQuery(decodedText);
+          setQueryMode("codigo");
+          scanner.clear();
+          setShowScanner(false);
+        },
+        (error) => {
+          console.warn("Error al escanear:", error);
+        }
+      );
+    }, 100); // 🔹 pequeño retraso para asegurar que el div esté montado
+  }
+
+
   if (!products || products.length === 0) {
     return <div className="empty">No hay productos. Agrega uno nuevo.</div>;
   }
 
   const q = (query || '').trim().toLowerCase();
 
+  // 🔹 Filtro según modo de búsqueda
   const filtered = q
     ? products.filter(p => {
-        const searchableText = `${p.nombre || p.name || ''} ${p.descripcion || p.description || ''} ${p.codigo || p.code || ''} ${p.precio || p.price || ''} ${p.cantidad || p.stock || ''}`.toLowerCase();
+      if (queryMode === 'codigo') {
+        return (p.codigo || p.code || '').toLowerCase() === q;
+      } else {
+        const searchableText = `${p.nombre || p.name || ''} ${p.descripcion || p.description || ''} ${p.precio || p.price || ''}`.toLowerCase();
         return searchableText.includes(q);
-      })
+      }
+    })
     : products;
 
-
-const visibleProducts = q
-  ? filtered   // sin límite
-  : filtered.slice(0, 10);
-
+  const visibleProducts = q ? filtered : filtered.slice(0, 10);
 
   return (
     <div className="product-list-wrapper">
@@ -83,24 +108,55 @@ const visibleProducts = q
         </div>
       )}
 
-      <div className="product-list-header">
+      {/* 🔹 Sección de búsqueda */}
+      <div className="search-section">
+        <div className="search-tabs">
+          <button
+            className={`tab ${queryMode === 'producto' ? 'active' : ''}`}
+            onClick={() => setQueryMode('producto')}
+          >
+            🔍 <strong>Producto</strong>
+          </button>
+          <button
+            className={`tab ${queryMode === 'codigo' ? 'active' : ''}`}
+            onClick={() => setQueryMode('codigo')}
+          >
+            🔢 <strong>Código</strong>
+          </button>
+        </div>
+
+        <div className="tab-underline"></div>
+
         <div className="search-bar">
           <input
             className="search-input"
             value={query}
             onChange={e => setQuery(e.target.value)}
-            placeholder="Buscar por nombre, descripción, precio, id..."
+            placeholder={
+              queryMode === 'producto'
+                ? 'Buscar producto y presionar Enter...'
+                : 'Escanear o escribir código y presionar Enter...'
+            }
           />
-          {query && <button className="search-clear" onClick={() => setQuery('')}>Limpiar</button>}
+          <button
+            className="btn-scan"
+            onClick={handleScanClick}
+          >
+            📷 Escanear
+          </button>
         </div>
-        <div className="search-count">Mostrando {filtered.length} de {products.length}</div>
+
+        {/* 🔹 Escáner */}
+        {showScanner && <div id="reader" style={{ marginTop: "20px" }}></div>}
       </div>
 
-<div className="product-grid">
-  {visibleProducts.map(product => (
-    <article className="product-card" key={product.id}>
+      {/* 🔹 Lista de productos */}
+      <div className="product-grid">
+        {visibleProducts.map(product => (
+          <article className="product-card" key={product.id}>
             <div className="product-media">
-{(product.image_url || product.imagenUrl) && (product.image_url || product.imagenUrl).trim() !== '' ? (
+              {(product.image_url || product.imagenUrl) &&
+                (product.image_url || product.imagenUrl).trim() !== '' ? (
                 <>
                   <img
                     src={product.image_url || product.imagenUrl}
@@ -109,7 +165,6 @@ const visibleProducts = q
                     onClick={() => openModal(product.image_url || product.imagenUrl)}
                     onError={(e) => {
                       console.error('Error cargando imagen:', product.imagenUrl);
-                      // Usar placeholder local en lugar de servicio externo
                       e.target.style.display = 'none';
                       const placeholder = e.target.nextElementSibling;
                       if (placeholder) {
@@ -117,7 +172,9 @@ const visibleProducts = q
                       }
                     }}
                   />
-                  <div className="product-placeholder" style={{display: 'none'}}>📦 Sin imagen</div>
+                  <div className="product-placeholder" style={{ display: 'none' }}>
+                    📦 Sin imagen
+                  </div>
                 </>
               ) : (
                 <div className="product-placeholder">📦 Sin imagen</div>
@@ -150,7 +207,7 @@ const visibleProducts = q
         <div className="image-modal" onClick={closeModal} role="dialog" aria-modal="true">
           <div className="image-modal-content" onClick={e => e.stopPropagation()}>
             <button className="modal-close" onClick={closeModal} aria-label="Cerrar">×</button>
-            <div style={{display:'flex',gap:8,alignItems:'center',marginBottom:8}}>
+            <div style={{ display: 'flex', gap: 8, alignItems: 'center', marginBottom: 8 }}>
               <button
                 type="button"
                 className="btn-primary"
