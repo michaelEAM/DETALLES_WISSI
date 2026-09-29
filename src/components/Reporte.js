@@ -3,6 +3,19 @@ import { supabase } from "../supabaseClient";
 import "./Reporte.css";
 import QZTrayService from "../services/QZTrayService";
 
+// ➕ Calcula los estados de forma independiente (un producto puede tener varios)
+const calcularFlags = (p) => {
+    const bodega = Number(p.stock_bodega ?? 0);
+    const minimo = Number(p.stock_minimo_bodega ?? 0);
+    const aTraer = Number(p.cantidad_a_traer ?? 0);
+
+    return {
+        trasladar: aTraer > 0,
+        agotado: bodega <= 0,
+        comprar: bodega > 0 && bodega < minimo,
+    };
+};
+
 const Reporte = () => {
     const [productos, setProductos] = useState([]);
     const [cargando, setCargando] = useState(true);
@@ -11,70 +24,7 @@ const Reporte = () => {
     // Filtros
     const [mostrarFiltros, setMostrarFiltros] = useState(false);
     const [busqueda, setBusqueda] = useState("");
-    const [estadoFiltro, setEstadoFiltro] = useState("TODOS");
-    const [ubicacionFiltro, setUbicacionFiltro] = useState("TODOS");
-
-
-const imprimirReporte = async () => {
-    try {
-        if (productosFiltrados.length === 0) {
-            alert("No hay productos para imprimir.");
-            return;
-        }
-
-        let ticket = "";
-
-        // Inicializar impresora
-        ticket += "\x1B\x40";
-
-        // Centrar
-        ticket += "\x1B\x61\x01";
-
-        ticket += "DETALLES WISSI\n";
-        ticket += "REPORTE DE ABASTECIMIENTO\n";
-        ticket += "==============================\n";
-
-        // Alinear a la izquierda
-        ticket += "\x1B\x61\x00";
-
-        ticket += `Productos: ${productosFiltrados.length}\n`;
-        ticket += "==============================\n";
-
-        for (let i = 0; i < productosFiltrados.length; i++) {
-            const producto = productosFiltrados[i];
-
-            ticket += `Producto: ${producto.description || "-"}\n`;
-            ticket += `Codigo: ${producto.code || "-"}\n`;
-            ticket += `A traer: ${producto.cantidad_a_traer ?? 0}\n`;
-
-            ticket += "------------------------------\n";
-        }
-
-        ticket += "\n";
-
-        // Centrar mensaje final
-        ticket += "\x1B\x61\x01";
-        ticket += "Fin del reporte\n";
-
-        // Avanzar papel
-        ticket += "\n\n\n";
-
-        // Cortar papel
-        ticket += "\x1D\x56\x00";
-
-        await QZTrayService.imprimir(ticket);
-
-        alert("Reporte enviado a la impresora correctamente.");
-
-    } catch (error) {
-        console.error("Error imprimiendo reporte:", error);
-
-        alert(
-            error.message ||
-            "No fue posible imprimir el reporte."
-        );
-    }
-};
+    const [tipoFiltro, setTipoFiltro] = useState("TODOS"); // TODOS | TRASLADAR | COMPRAR | AGOTADO
 
     // Cargar información
     const cargarReporte = async () => {
@@ -104,90 +54,151 @@ const imprimirReporte = async () => {
         cargarReporte();
     }, []);
 
+    // ➕ Solo productos que requieren acción (trasladar, agotado o comprar) + flags
+    const productosReporte = useMemo(() => {
+        return productos
+            .map((p) => ({ ...p, flags: calcularFlags(p) }))
+            .filter((p) => p.flags.trasladar || p.flags.agotado || p.flags.comprar)
+            .sort((a, b) => {
+                // prioridad: agotados, luego trasladar, luego comprar; después por nombre
+                const prioridad = (x) =>
+                    x.flags.agotado ? 0 : x.flags.trasladar ? 1 : 2;
+                const diff = prioridad(a) - prioridad(b);
+                if (diff !== 0) return diff;
+                return String(a.description || a.name || "").localeCompare(
+                    String(b.description || b.name || "")
+                );
+            });
+    }, [productos]);
 
-    // Filtrar productos
+    // Filtrar productos del reporte
     const productosFiltrados = useMemo(() => {
-        return productos.filter((producto) => {
-            const texto = busqueda.toLowerCase().trim();
+        const texto = busqueda.toLowerCase().trim();
 
+        return productosReporte.filter((producto) => {
             const coincideBusqueda =
                 texto === "" ||
-                String(producto.name || "")
-                    .toLowerCase()
-                    .includes(texto) ||
-                String(producto["code"] || "")
-                    .toLowerCase()
-                    .includes(texto);
+                String(producto.name || "").toLowerCase().includes(texto) ||
+                String(producto.description || "").toLowerCase().includes(texto) ||
+                String(producto.code || "").toLowerCase().includes(texto);
 
-            const coincideEstado =
-                estadoFiltro === "TODOS" ||
-                producto.estado_abastecimiento === estadoFiltro;
+            const coincideTipo =
+                tipoFiltro === "TODOS" ||
+                (tipoFiltro === "TRASLADAR" && producto.flags.trasladar) ||
+                (tipoFiltro === "COMPRAR" && producto.flags.comprar) ||
+                (tipoFiltro === "AGOTADO" && producto.flags.agotado);
 
-            const coincideUbicacion =
-                ubicacionFiltro === "TODOS" ||
-                producto.ubicacion === ubicacionFiltro;
-
-            return coincideBusqueda && coincideEstado && coincideUbicacion;
+            return coincideBusqueda && coincideTipo;
         });
-    }, [productos, busqueda, estadoFiltro, ubicacionFiltro]);
+    }, [productosReporte, busqueda, tipoFiltro]);
 
-    // Estadísticas
+    // Estadísticas (sobre todo el reporte, no sobre el filtro activo)
     const estadisticas = useMemo(() => {
-        const total = productos.length;
-
-        const trasladar = productos.filter(
-            (p) => p.estado_abastecimiento === "TRASLADAR A TIENDA"
-        ).length;
-
-        const comprar = productos.filter(
-            (p) => p.estado_abastecimiento === "COMPRAR"
-        ).length;
-
-        const agotados = productos.filter(
-            (p) => p.estado_abastecimiento === "AGOTADO"
-        ).length;
-
-        const unidadesATraer = productos.reduce(
-            (total, producto) =>
-                total + Number(producto.cantidad_a_traer || 0),
-            0
-        );
-
         return {
-            total,
-            trasladar,
-            comprar,
-            agotados,
-            unidadesATraer,
+            total: productosReporte.length,
+            trasladar: productosReporte.filter((p) => p.flags.trasladar).length,
+            comprar: productosReporte.filter((p) => p.flags.comprar).length,
+            agotados: productosReporte.filter((p) => p.flags.agotado).length,
+            unidadesATraer: productosReporte.reduce(
+                (total, p) => total + Number(p.cantidad_a_traer || 0),
+                0
+            ),
         };
-    }, [productos]);
+    }, [productosReporte]);
+
+    // ➕ Texto de estados para imprimir
+    const textoEstados = (p) => {
+        const estados = [];
+        if (p.flags.agotado) estados.push("AGOTADO");
+        if (p.flags.trasladar) estados.push("TRASLADAR");
+        if (p.flags.comprar) estados.push("COMPRAR");
+        return estados.join(" / ");
+    };
+
+    const imprimirReporte = async () => {
+        try {
+            if (productosFiltrados.length === 0) {
+                alert("No hay productos para imprimir.");
+                return;
+            }
+
+            const titulos = {
+                TODOS: "GENERAL",
+                TRASLADAR: "PARA TRASLADAR",
+                COMPRAR: "POR COMPRAR",
+                AGOTADO: "AGOTADOS",
+            };
+
+            let ticket = "";
+
+            // Inicializar impresora
+            ticket += "\x1B\x40";
+
+            // Centrar
+            ticket += "\x1B\x61\x01";
+
+            ticket += "DETALLES WISSI\n";
+            ticket += "REPORTE DE ABASTECIMIENTO\n";
+            ticket += `${titulos[tipoFiltro]}\n`;
+            ticket += `${new Date().toLocaleString("es-CO")}\n`;
+            ticket += "==============================\n";
+
+            // Alinear a la izquierda
+            ticket += "\x1B\x61\x00";
+
+            ticket += `Productos: ${productosFiltrados.length}\n`;
+            ticket += `Unidades a traer: ${productosFiltrados.reduce(
+                (t, p) => t + Number(p.cantidad_a_traer || 0),
+                0
+            )}\n`;
+            ticket += "==============================\n";
+
+            for (let i = 0; i < productosFiltrados.length; i++) {
+                const producto = productosFiltrados[i];
+
+                ticket += `Producto: ${producto.description || producto.name || "-"}\n`;
+                ticket += `Codigo: ${producto.code || "-"}\n`;
+                ticket += `Bodega: ${producto.stock_bodega ?? 0}\n`;
+                ticket += `A traer: ${producto.cantidad_a_traer ?? 0}\n`;
+                ticket += `Estado: ${textoEstados(producto)}\n`;
+
+                ticket += "------------------------------\n";
+            }
+
+            ticket += "\n";
+
+            // Centrar mensaje final
+            ticket += "\x1B\x61\x01";
+            ticket += "Fin del reporte\n";
+
+            // Avanzar papel
+            ticket += "\n\n\n";
+
+            // Cortar papel
+            ticket += "\x1D\x56\x00";
+
+            await QZTrayService.imprimir(ticket);
+
+            alert("Reporte enviado a la impresora correctamente.");
+        } catch (error) {
+            console.error("Error imprimiendo reporte:", error);
+
+            alert(error.message || "No fue posible imprimir el reporte.");
+        }
+    };
 
     // Limpiar filtros
     const limpiarFiltros = () => {
         setBusqueda("");
-        setEstadoFiltro("TODOS");
-        setUbicacionFiltro("TODOS");
+        setTipoFiltro("TODOS");
     };
 
-    // Clase visual para el estado
-    const obtenerClaseEstado = (estado) => {
-        switch (estado) {
-            case "NORMAL":
-                return "estado estado-normal";
-
-            case "TRASLADAR A TIENDA":
-                return "estado estado-trasladar";
-
-            case "COMPRAR":
-                return "estado estado-comprar";
-
-            case "AGOTADO":
-                return "estado estado-agotado";
-
-            default:
-                return "estado";
-        }
-    };
+    // ➕ Estilos para tarjetas que actúan como filtro
+    const estiloTarjeta = (tipo) => ({
+        cursor: "pointer",
+        outline: tipoFiltro === tipo ? "2px solid #2563eb" : "none",
+        outlineOffset: "2px",
+    });
 
     return (
         <div className="reporte-container">
@@ -198,18 +209,17 @@ const imprimirReporte = async () => {
                     <span className="reporte-subtitulo">GESTIÓN DE INVENTARIO</span>
 
                     <h1 className="reporte-titulo">
-                        Reportes
+                        Reporte de abastecimiento
                     </h1>
 
                     <p className="reporte-descripcion">
-                        Consulta y analiza el estado de abastecimiento de tus productos.
+                        Productos por trasladar a la tienda, por comprar y agotados.
                     </p>
                 </div>
 
                 <div className="reporte-header-actions">
                     <button
-                        className={`btn-filtros ${mostrarFiltros ? "activo" : ""
-                            }`}
+                        className={`btn-filtros ${mostrarFiltros ? "activo" : ""}`}
                         onClick={() => setMostrarFiltros(!mostrarFiltros)}
                     >
                         <span>☰</span>
@@ -235,67 +245,59 @@ const imprimirReporte = async () => {
                 </div>
             </div>
 
-            {/* TARJETAS */}
+            {/* TARJETAS (clic para filtrar) */}
             <div className="estadisticas-grid">
 
-                <div className="estadistica-card">
-                    <div className="estadistica-icono icono-total">
-                        📦
-                    </div>
-
+                <div
+                    className="estadistica-card"
+                    style={estiloTarjeta("TODOS")}
+                    onClick={() => setTipoFiltro("TODOS")}
+                >
+                    <div className="estadistica-icono icono-total">📋</div>
                     <div>
-                        <span className="estadistica-label">
-                            Productos
-                        </span>
-
+                        <span className="estadistica-label">En el reporte</span>
                         <strong className="estadistica-valor">
                             {estadisticas.total}
                         </strong>
                     </div>
                 </div>
 
-                <div className="estadistica-card">
-                    <div className="estadistica-icono icono-traslado">
-                        🚚
-                    </div>
-
+                <div
+                    className="estadistica-card"
+                    style={estiloTarjeta("TRASLADAR")}
+                    onClick={() => setTipoFiltro("TRASLADAR")}
+                >
+                    <div className="estadistica-icono icono-traslado">🚚</div>
                     <div>
-                        <span className="estadistica-label">
-                            Trasladar
-                        </span>
-
+                        <span className="estadistica-label">Trasladar</span>
                         <strong className="estadistica-valor">
                             {estadisticas.trasladar}
                         </strong>
                     </div>
                 </div>
 
-                <div className="estadistica-card">
-                    <div className="estadistica-icono icono-comprar">
-                        🛒
-                    </div>
-
+                <div
+                    className="estadistica-card"
+                    style={estiloTarjeta("COMPRAR")}
+                    onClick={() => setTipoFiltro("COMPRAR")}
+                >
+                    <div className="estadistica-icono icono-comprar">🛒</div>
                     <div>
-                        <span className="estadistica-label">
-                            Por comprar
-                        </span>
-
+                        <span className="estadistica-label">Por comprar</span>
                         <strong className="estadistica-valor">
                             {estadisticas.comprar}
                         </strong>
                     </div>
                 </div>
 
-                <div className="estadistica-card">
-                    <div className="estadistica-icono icono-agotado">
-                        ⚠️
-                    </div>
-
+                <div
+                    className="estadistica-card"
+                    style={estiloTarjeta("AGOTADO")}
+                    onClick={() => setTipoFiltro("AGOTADO")}
+                >
+                    <div className="estadistica-icono icono-agotado">⚠️</div>
                     <div>
-                        <span className="estadistica-label">
-                            Agotados
-                        </span>
-
+                        <span className="estadistica-label">Agotados</span>
                         <strong className="estadistica-valor">
                             {estadisticas.agotados}
                         </strong>
@@ -303,15 +305,9 @@ const imprimirReporte = async () => {
                 </div>
 
                 <div className="estadistica-card">
-                    <div className="estadistica-icono icono-unidades">
-                        ↗
-                    </div>
-
+                    <div className="estadistica-icono icono-unidades">↗</div>
                     <div>
-                        <span className="estadistica-label">
-                            Unidades a traer
-                        </span>
-
+                        <span className="estadistica-label">Unidades a traer</span>
                         <strong className="estadistica-valor">
                             {estadisticas.unidadesATraer}
                         </strong>
@@ -332,10 +328,7 @@ const imprimirReporte = async () => {
                             </p>
                         </div>
 
-                        <button
-                            className="btn-limpiar"
-                            onClick={limpiarFiltros}
-                        >
+                        <button className="btn-limpiar" onClick={limpiarFiltros}>
                             Limpiar filtros
                         </button>
                     </div>
@@ -358,36 +351,16 @@ const imprimirReporte = async () => {
                         </div>
 
                         <div className="filtro-grupo">
-                            <label>Estado</label>
+                            <label>Mostrar</label>
 
                             <select
-                                value={estadoFiltro}
-                                onChange={(e) => setEstadoFiltro(e.target.value)}
+                                value={tipoFiltro}
+                                onChange={(e) => setTipoFiltro(e.target.value)}
                             >
-                                <option value="TODOS">Todos los estados</option>
-                                <option value="NORMAL">Normal</option>
-                                <option value="TRASLADAR A TIENDA">
-                                    Trasladar a tienda
-                                </option>
-                                <option value="COMPRAR">
-                                    Por comprar
-                                </option>
-                                <option value="AGOTADO">
-                                    Agotado
-                                </option>
-                            </select>
-                        </div>
-
-                        <div className="filtro-grupo">
-                            <label>Ubicación</label>
-
-                            <select
-                                value={ubicacionFiltro}
-                                onChange={(e) => setUbicacionFiltro(e.target.value)}
-                            >
-                                <option value="TODOS">Todas las ubicaciones</option>
-                                <option value="tienda">Tienda</option>
-                                <option value="bodega">Bodega</option>
+                                <option value="TODOS">Todo el reporte</option>
+                                <option value="TRASLADAR">Trasladar a tienda</option>
+                                <option value="COMPRAR">Por comprar</option>
+                                <option value="AGOTADO">Agotados</option>
                             </select>
                         </div>
 
@@ -408,9 +381,7 @@ const imprimirReporte = async () => {
                 <div className="tabla-header">
 
                     <div>
-                        <h2>
-                            Abastecimiento de productos
-                        </h2>
+                        <h2>Detalle del reporte</h2>
 
                         <p>
                             {productosFiltrados.length} productos encontrados
@@ -432,23 +403,29 @@ const imprimirReporte = async () => {
 
                     <div className="reporte-vacio">
                         <div className="vacio-icono">
-                            🔎
+                            {productosReporte.length === 0 ? "✅" : "🔎"}
                         </div>
 
                         <h3>
-                            No se encontraron productos
+                            {productosReporte.length === 0
+                                ? "Todo el inventario está en orden"
+                                : "No se encontraron productos"}
                         </h3>
 
                         <p>
-                            Intenta cambiar los filtros de búsqueda.
+                            {productosReporte.length === 0
+                                ? "No hay productos por trasladar, comprar ni agotados."
+                                : "Intenta cambiar los filtros de búsqueda."}
                         </p>
 
-                        <button
-                            className="btn-limpiar-principal"
-                            onClick={limpiarFiltros}
-                        >
-                            Limpiar filtros
-                        </button>
+                        {productosReporte.length > 0 && (
+                            <button
+                                className="btn-limpiar-principal"
+                                onClick={limpiarFiltros}
+                            >
+                                Limpiar filtros
+                            </button>
+                        )}
                     </div>
 
                 ) : (
@@ -460,7 +437,6 @@ const imprimirReporte = async () => {
                             <thead>
                                 <tr>
                                     <th>Producto</th>
-                                    <th>Código</th>
                                     <th>Tienda</th>
                                     <th>Bodega</th>
                                     <th>Objetivo</th>
@@ -474,41 +450,60 @@ const imprimirReporte = async () => {
 
                                 {productosFiltrados.map((producto, index) => (
 
-                                    <tr key={producto["id"] || index}>
+                                    <tr key={producto.id || index}>
 
-                                        <td>
-                                            <div className="producto-info">
-
-
-                                                <div>
-                                                    <strong>
-                                                        {producto.description || "Sin nombre"}
+                                        {/* ➕ Producto: descripción completa + código (sin ID) */}
+                                        <td
+                                            style={{
+                                                minWidth: 240,
+                                                maxWidth: "none",
+                                                whiteSpace: "normal",
+                                            }}
+                                        >
+                                            <div
+                                                className="producto-info"
+                                                style={{ maxWidth: "none", width: "100%" }}
+                                            >
+                                                <div style={{ minWidth: 0, maxWidth: "none" }}>
+                                                    <strong
+                                                        style={{
+                                                            display: "block",
+                                                            whiteSpace: "normal",
+                                                            overflow: "visible",
+                                                            textOverflow: "clip",
+                                                            WebkitLineClamp: "unset",
+                                                            maxWidth: "none",
+                                                            maxHeight: "none",
+                                                            wordBreak: "break-word",
+                                                            lineHeight: 1.3,
+                                                        }}
+                                                    >
+                                                        {producto.description || producto.name || "Sin nombre"}
                                                     </strong>
 
-                                                    <span>
-                                                        ID: {producto["id"] || "-"}
+                                                    <span
+                                                        style={{
+                                                            display: "block",
+                                                            marginTop: 2,
+                                                            fontSize: 12,
+                                                            color: "#6b7280",
+                                                            whiteSpace: "normal",
+                                                            overflow: "visible",
+                                                            textOverflow: "clip",
+                                                        }}
+                                                    >
+                                                        Código: {producto.code || "-"}
                                                     </span>
                                                 </div>
-
                                             </div>
                                         </td>
 
                                         <td>
-                                            <span className="codigo-producto">
-                                                {producto["code"] || "-"}
-                                            </span>
+                                            <strong>{producto.stock_tienda ?? 0}</strong>
                                         </td>
 
                                         <td>
-                                            <strong>
-                                                {producto.stock_tienda ?? 0}
-                                            </strong>
-                                        </td>
-
-                                        <td>
-                                            <strong>
-                                                {producto.stock_bodega ?? 0}
-                                            </strong>
+                                            <strong>{producto.stock_bodega ?? 0}</strong>
                                         </td>
 
                                         <td>
@@ -529,23 +524,40 @@ const imprimirReporte = async () => {
                                                     {producto.faltante_bodega}
                                                 </span>
                                             ) : (
-                                                <span className="sin-faltante">
-                                                    0
-                                                </span>
+                                                <span className="sin-faltante">0</span>
                                             )}
                                         </td>
 
+                                        {/* Varios estados a la vez */}
                                         <td>
-                                            <span
-                                                className={obtenerClaseEstado(
-                                                    producto.estado_abastecimiento
-                                                )}
+                                            <div
+                                                style={{
+                                                    display: "flex",
+                                                    flexWrap: "wrap",
+                                                    gap: 6,
+                                                }}
                                             >
-                                                <span className="estado-punto"></span>
+                                                {producto.flags.agotado && (
+                                                    <span className="estado estado-agotado">
+                                                        <span className="estado-punto"></span>
+                                                        AGOTADO
+                                                    </span>
+                                                )}
 
-                                                {producto.estado_abastecimiento ||
-                                                    "SIN ESTADO"}
-                                            </span>
+                                                {producto.flags.trasladar && (
+                                                    <span className="estado estado-trasladar">
+                                                        <span className="estado-punto"></span>
+                                                        TRASLADAR
+                                                    </span>
+                                                )}
+
+                                                {producto.flags.comprar && (
+                                                    <span className="estado estado-comprar">
+                                                        <span className="estado-punto"></span>
+                                                        COMPRAR
+                                                    </span>
+                                                )}
+                                            </div>
                                         </td>
 
                                     </tr>
@@ -566,7 +578,4 @@ const imprimirReporte = async () => {
     );
 };
 
-
-
 export default Reporte;
-

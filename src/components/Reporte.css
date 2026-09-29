@@ -665,3 +665,13 @@
     padding: 15px;
   }
 }
+
+.tabla-reporte { table-layout: auto; }
+.tabla-reporte td,
+.tabla-reporte .producto-info,
+.tabla-reporte .producto-info strong {
+  max-width: none !important;
+  white-space: normal !important;
+  overflow: visible !important;
+  text-overflow: clip !important;
+}
