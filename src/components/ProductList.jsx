@@ -1,6 +1,7 @@
 import React, { useEffect, useState, memo } from 'react';
 import { Html5QrcodeScanner } from 'html5-qrcode';
 import { useCart } from '../contexts/CartContext';
+import { supabase } from '../supabaseClient'; // ➕ NUEVO (ajusta la ruta a tu cliente de Supabase)
 import Cart from './Cart';
 import './product-styles.css';
 
@@ -12,6 +13,12 @@ const ProductList = memo(function ProductList({ products = [], categories = [] }
   const [showScanner, setShowScanner] = useState(false); // 🔹 estado del escáner
   const { addToCart } = useCart();
 
+  // ➕ NUEVO: estados del modo "por llevar a tienda"
+  const [modoAbastecer, setModoAbastecer] = useState(false);
+  const [abastecer, setAbastecer] = useState([]);
+  const [loadingAbastecer, setLoadingAbastecer] = useState(false);
+  const [errorAbastecer, setErrorAbastecer] = useState(null);
+
   useEffect(() => {
     function onKey(e) {
       if (e.key === 'Escape') setModalSrc(null);
@@ -19,6 +26,41 @@ const ProductList = memo(function ProductList({ products = [], categories = [] }
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
   }, []);
+
+  // ➕ NUEVO: consulta la vista solo cuando activas el botón
+  useEffect(() => {
+    if (!modoAbastecer) return;
+
+    let cancelado = false;
+
+    async function cargarAbastecimiento() {
+      setLoadingAbastecer(true);
+      setErrorAbastecer(null);
+
+      const { data, error } = await supabase
+        .from('inventario_abastecimiento')
+        .select('*')
+        .gt('cantidad_a_traer', 0)
+        .order('cantidad_a_traer', { ascending: false });
+
+      if (cancelado) return;
+
+      if (error) {
+        console.error('Error cargando abastecimiento:', error);
+        setErrorAbastecer(error.message);
+        setAbastecer([]);
+      } else {
+        setAbastecer(data || []);
+      }
+      setLoadingAbastecer(false);
+    }
+
+    cargarAbastecimiento();
+
+    return () => {
+      cancelado = true;
+    };
+  }, [modoAbastecer]);
 
   function handleAddToCart(product) {
     try {
@@ -84,11 +126,15 @@ const ProductList = memo(function ProductList({ products = [], categories = [] }
     return <div className="empty">No hay productos. Agrega uno nuevo.</div>;
   }
 
-  const q = (query || '').trim().toLowerCase();
+  // ➕ NUEVO: en modo abastecer se ignora la búsqueda
+  const q = modoAbastecer ? '' : (query || '').trim().toLowerCase();
 
-  // 🔹 Filtro según modo de búsqueda
+  // ➕ NUEVO: de dónde salen los productos según el modo
+  const baseProducts = modoAbastecer ? abastecer : products;
+
+  // 🔹 Filtro según modo de búsqueda (igual que antes)
   const filtered = q
-    ? products.filter(p => {
+    ? baseProducts.filter(p => {
       if (queryMode === 'codigo') {
         return (p.codigo || p.code || '').toLowerCase() === q;
       } else {
@@ -96,9 +142,10 @@ const ProductList = memo(function ProductList({ products = [], categories = [] }
         return searchableText.includes(q);
       }
     })
-    : products;
+    : baseProducts;
 
-  const visibleProducts = q ? filtered : filtered.slice(0, 10);
+  // ➕ NUEVO: en modo abastecer se ven todos; en modo normal sigue igual (10 primeros)
+  const visibleProducts = modoAbastecer ? filtered : (q ? filtered : filtered.slice(0, 10));
 
   return (
     <div className="product-list-wrapper">
@@ -112,49 +159,73 @@ const ProductList = memo(function ProductList({ products = [], categories = [] }
       <div className="search-section">
         <div className="search-tabs">
           <button
-            className={`tab ${queryMode === 'producto' ? 'active' : ''}`}
-            onClick={() => setQueryMode('producto')}
+            className={`tab ${!modoAbastecer && queryMode === 'producto' ? 'active' : ''}`}
+            onClick={() => { setModoAbastecer(false); setQueryMode('producto'); }}
           >
             🔍 <strong>Producto</strong>
           </button>
           <button
-            className={`tab ${queryMode === 'codigo' ? 'active' : ''}`}
-            onClick={() => setQueryMode('codigo')}
+            className={`tab ${!modoAbastecer && queryMode === 'codigo' ? 'active' : ''}`}
+            onClick={() => { setModoAbastecer(false); setQueryMode('codigo'); }}
           >
             🔢 <strong>Código</strong>
+          </button>
+
+          {/* ➕ NUEVO: botón por llevar a tienda */}
+          <button
+            className={`tab ${modoAbastecer ? 'active' : ''}`}
+            onClick={() => setModoAbastecer(true)}
+          >
+            🚚 <strong>Por llevar</strong>
           </button>
         </div>
 
         <div className="tab-underline"></div>
 
-        <div className="search-bar">
-          <input
-            className="search-input"
-            value={query}
-            onChange={e => setQuery(e.target.value)}
-            placeholder={
-              queryMode === 'producto'
-                ? 'Buscar producto y presionar Enter...'
-                : 'Escanear o escribir código y presionar Enter...'
-            }
-          />
-          <button
-            className="btn-scan"
-            onClick={handleScanClick}
-          >
-            📷 Escanear
-          </button>
-        </div>
-
-
+        {/* ➕ NUEVO: el buscador solo se muestra fuera del modo abastecer */}
+        {!modoAbastecer && (
+          <div className="search-bar">
+            <input
+              className="search-input"
+              value={query}
+              onChange={e => setQuery(e.target.value)}
+              placeholder={
+                queryMode === 'producto'
+                  ? 'Buscar producto y presionar Enter...'
+                  : 'Escanear o escribir código y presionar Enter...'
+              }
+            />
+            <button
+              className="btn-scan"
+              onClick={handleScanClick}
+            >
+              📷 Escanear
+            </button>
+          </div>
+        )}
 
         <div className="search-count">
-          Cantidad de productos: {filtered.length}
+          {modoAbastecer
+            ? `Productos por llevar a la tienda: ${filtered.length}`
+            : `Cantidad de productos: ${filtered.length}`}
         </div>
 
         {/* 🔹 Escáner */}
-        {showScanner && <div id="reader" style={{ marginTop: "20px" }}></div>}
+        {showScanner && !modoAbastecer && <div id="reader" style={{ marginTop: "20px" }}></div>}
       </div >
+
+      {/* ➕ NUEVO: mensajes del modo abastecer */}
+      {modoAbastecer && loadingAbastecer && (
+        <div className="empty">Cargando productos por llevar...</div>
+      )}
+      {modoAbastecer && errorAbastecer && (
+        <div className="product-list-message error">
+          Error cargando datos: {errorAbastecer}
+        </div>
+      )}
+      {modoAbastecer && !loadingAbastecer && !errorAbastecer && abastecer.length === 0 && (
+        <div className="empty">✅ No hay productos pendientes por llevar a la tienda.</div>
+      )}
 
       {/* 🔹 Lista de productos */}
       < div className="product-grid" >
@@ -196,6 +267,21 @@ const ProductList = memo(function ProductList({ products = [], categories = [] }
                   <span><strong>Precio:</strong> ${product.precio || product.price || '0'}</span>
                   <span><strong>Stock Bodega:</strong> {product.stock_bodega !== undefined ? product.stock_bodega : (product.cantidad || product.stock || '0')}</span>
                   <span><strong>Categoría:</strong> {categories.find(c => c.id === product.category_id)?.name || categories.find(c => c.id === product.id_categoria)?.name || categories.find(c => c.id === product.category)?.name || product.category_id || 'N/A'}</span>
+
+                  {/* ➕ NUEVO: solo aparece en modo "Por llevar" */}
+                  {modoAbastecer && (
+                    <span
+                      style={{
+                        background: '#fff3cd',
+                        border: '1px solid #ffc107',
+                        borderRadius: 6,
+                        padding: '4px 8px',
+                        fontWeight: 600
+                      }}
+                    >
+                      🚚 Llevar a tienda: {product.cantidad_a_traer}
+                    </span>
+                  )}
                 </div>
 
                 <button
