@@ -67,11 +67,6 @@ export default function CategoryDetail({ categories, products, onAddProduct, onU
     onDeleteProduct(prodId);
   }
 
-  function handleDeleteCategory() {
-    if (!window.confirm('Eliminar categoría y todos sus productos?')) return;
-    onDeleteCategory(category.id);
-    navigate('/dashboard');
-  }
 
 async function handleFileChange(files) {
   const arr = Array.from(files || []);
@@ -232,7 +227,6 @@ async function submitProduct(e) {
         <h2>{category.name}</h2>
         <div className="detail-actions">
           <button className="btn-primary" onClick={openAddProduct}>+ Agregar producto</button>
-          <button className="btn-danger" onClick={handleDeleteCategory}>Eliminar categoría</button>
         </div>
       </div>
 

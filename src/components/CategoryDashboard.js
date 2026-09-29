@@ -65,16 +65,7 @@ export default function CategoryDashboard({ categories, products, onAddCategory,
           const catProducts = getCategoryProducts(cat.id);
           return (
             <div className="category-card-enhanced" key={cat.id}>
-              <button 
-                className="btn-delete" 
-                onClick={(e) => {
-                  e.stopPropagation();
-                  handleDeleteCategory(cat.id);
-                }}
-                title="Eliminar categoría"
-              >
-                🗑️
-              </button>
+             
               
               <div className="category-header-section">
                 <h3 className="category-name" onClick={() => handleCategoryClick(cat)} style={{cursor: 'pointer'}}>
