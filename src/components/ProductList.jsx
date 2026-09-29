@@ -146,62 +146,70 @@ const ProductList = memo(function ProductList({ products = [], categories = [] }
           </button>
         </div>
 
+
+
+        <div className="search-count">
+          Cantidad de productos: {filtered.length}
+        </div>
+
         {/* 🔹 Escáner */}
         {showScanner && <div id="reader" style={{ marginTop: "20px" }}></div>}
-      </div>
+      </div >
 
       {/* 🔹 Lista de productos */}
-      <div className="product-grid">
-        {visibleProducts.map(product => (
-          <article className="product-card" key={product.id}>
-            <div className="product-media">
-              {(product.image_url || product.imagenUrl) &&
-                (product.image_url || product.imagenUrl).trim() !== '' ? (
-                <>
-                  <img
-                    src={product.image_url || product.imagenUrl}
-                    alt={product.nombre || product.name}
-                    className="product-main-img clickable"
-                    onClick={() => openModal(product.image_url || product.imagenUrl)}
-                    onError={(e) => {
-                      console.error('Error cargando imagen:', product.imagenUrl);
-                      e.target.style.display = 'none';
-                      const placeholder = e.target.nextElementSibling;
-                      if (placeholder) {
-                        placeholder.style.display = 'flex';
-                      }
-                    }}
-                  />
-                  <div className="product-placeholder" style={{ display: 'none' }}>
-                    📦 Sin imagen
-                  </div>
-                </>
-              ) : (
-                <div className="product-placeholder">📦 Sin imagen</div>
-              )}
-            </div>
-
-            <div className="product-body">
-              <h3 className="product-title">{product.nombre || product.name || 'Sin nombre'}</h3>
-              <p className="product-desc">{product.descripcion || product.description || 'Sin descripción'}</p>
-              <div className="product-meta">
-                <span><strong>Código:</strong> {product.codigo || product.code || 'N/A'}</span>
-                <span><strong>Precio:</strong> ${product.precio || product.price || '0'}</span>
-                <span><strong>Stock Bodega:</strong> {product.stock_bodega !== undefined ? product.stock_bodega : (product.cantidad || product.stock || '0')}</span>
-                <span><strong>Categoría:</strong> {categories.find(c => c.id === product.category_id)?.name || categories.find(c => c.id === product.id_categoria)?.name || categories.find(c => c.id === product.category)?.name || product.category_id || 'N/A'}</span>
+      < div className="product-grid" >
+        {
+          visibleProducts.map(product => (
+            <article className="product-card" key={product.id}>
+              <div className="product-media">
+                {(product.image_url || product.imagenUrl) &&
+                  (product.image_url || product.imagenUrl).trim() !== '' ? (
+                  <>
+                    <img
+                      src={product.image_url || product.imagenUrl}
+                      alt={product.nombre || product.name}
+                      className="product-main-img clickable"
+                      onClick={() => openModal(product.image_url || product.imagenUrl)}
+                      onError={(e) => {
+                        console.error('Error cargando imagen:', product.imagenUrl);
+                        e.target.style.display = 'none';
+                        const placeholder = e.target.nextElementSibling;
+                        if (placeholder) {
+                          placeholder.style.display = 'flex';
+                        }
+                      }}
+                    />
+                    <div className="product-placeholder" style={{ display: 'none' }}>
+                      📦 Sin imagen
+                    </div>
+                  </>
+                ) : (
+                  <div className="product-placeholder">📦 Sin imagen</div>
+                )}
               </div>
 
-              <button
-                className={`btn-add-to-cart ${(product.stock_bodega || 0) <= 0 ? 'disabled' : ''}`}
-                onClick={() => handleAddToCart(product)}
-                disabled={(product.stock_bodega || 0) <= 0}
-              >
-                {(product.stock_bodega || 0) > 0 ? '🛒 Agregar al carrito' : 'Sin stock'}
-              </button>
-            </div>
-          </article>
-        ))}
-      </div>
+              <div className="product-body">
+                <h3 className="product-title">{product.nombre || product.name || 'Sin nombre'}</h3>
+                <p className="product-desc">{product.descripcion || product.description || 'Sin descripción'}</p>
+                <div className="product-meta">
+                  <span><strong>Código:</strong> {product.codigo || product.code || 'N/A'}</span>
+                  <span><strong>Precio:</strong> ${product.precio || product.price || '0'}</span>
+                  <span><strong>Stock Bodega:</strong> {product.stock_bodega !== undefined ? product.stock_bodega : (product.cantidad || product.stock || '0')}</span>
+                  <span><strong>Categoría:</strong> {categories.find(c => c.id === product.category_id)?.name || categories.find(c => c.id === product.id_categoria)?.name || categories.find(c => c.id === product.category)?.name || product.category_id || 'N/A'}</span>
+                </div>
+
+                <button
+                  className={`btn-add-to-cart ${(product.stock_bodega || 0) <= 0 ? 'disabled' : ''}`}
+                  onClick={() => handleAddToCart(product)}
+                  disabled={(product.stock_bodega || 0) <= 0}
+                >
+                  {(product.stock_bodega || 0) > 0 ? '🛒 Agregar al carrito' : 'Sin stock'}
+                </button>
+              </div>
+            </article>
+          ))
+        }
+      </div >
 
       {modalSrc && (
         <div className="image-modal" onClick={closeModal} role="dialog" aria-modal="true">
@@ -220,9 +228,9 @@ const ProductList = memo(function ProductList({ products = [], categories = [] }
           </div>
         </div>
       )}
-
+      {/* <div className="search-count">Mostrando {filtered.length} de {products.length}</div> */}
       <Cart />
-    </div>
+    </div >
   );
 });
 
