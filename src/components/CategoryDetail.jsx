@@ -22,30 +22,7 @@ export default function CategoryDetail({ categories, products, onAddProduct, onU
   const fileInputRef = useRef(null);
   const [queryMode, setQueryMode] = useState('producto');
   const [showScanner, setShowScanner] = useState(false);
-
-  function handleScanClick() {
-    setShowScanner(true);
-    setTimeout(() => {
-      const readerElement = document.getElementById("reader");
-      if (!readerElement) return; // evita el error si aún no existe
-
-      const scanner = new Html5QrcodeScanner("reader", { fps: 10, qrbox: 250 });
-
-      scanner.render(
-        (decodedText) => {
-          setQuery(decodedText);
-          setQueryMode("codigo");
-          scanner.clear();
-          setShowScanner(false);
-        },
-        (error) => {
-          console.warn("Error al escanear:", error);
-        }
-      );
-    }, 100); // 🔹 pequeño retraso para asegurar que el div esté montado
-  }
-
-
+  const [modoAbastecer, setModoAbastecer] = useState(false);
 
   // Función para obtener productos de la categoría
   const getCategoryProducts = useCallback((catId) => {
@@ -87,6 +64,28 @@ export default function CategoryDetail({ categories, products, onAddProduct, onU
   function closeProductModal() {
     setModalProduct(null);
     setSaveStatus('');
+  }
+
+  function handleScanClick() {
+    setShowScanner(true);
+    setTimeout(() => {
+      const readerElement = document.getElementById("reader");
+      if (!readerElement) return; // evita el error si aún no existe
+
+      const scanner = new Html5QrcodeScanner("reader", { fps: 10, qrbox: 250 });
+
+      scanner.render(
+        (decodedText) => {
+          setQuery(decodedText);
+          setQueryMode("codigo");
+          scanner.clear();
+          setShowScanner(false);
+        },
+        (error) => {
+          console.warn("Error al escanear:", error);
+        }
+      );
+    }, 100); // 🔹 pequeño retraso para asegurar que el div esté montado
   }
 
   function handleDeleteProduct(prodId) {
@@ -260,7 +259,7 @@ export default function CategoryDetail({ categories, products, onAddProduct, onU
         <h2>{category.name}</h2>
         <div className="detail-actions">
           <button className="btn-primary" onClick={openAddProduct}>+ Agregar producto</button>
-          <button className="btn-danger" onClick={handleDeleteCategory}>Eliminar categoría</button>
+
         </div>
       </div>
 
@@ -309,12 +308,9 @@ export default function CategoryDetail({ categories, products, onAddProduct, onU
           {filteredProducts.length} de {getCategoryProducts(id).length}
         </div>
 
-        {showScanner && (
-          <div style={{ marginTop: '20px', color: '#555' }}>
-            🔹 Aquí podría ir el escáner (simulado)
-          </div>
-        )}
-      </div>
+        {/* 🔹 Escáner */}
+        {showScanner && !modoAbastecer && <div id="reader" style={{ marginTop: "20px" }}></div>}
+      </div >
 
       <div className="product-grid">
         {visibleProducts.length > 0 ? (
