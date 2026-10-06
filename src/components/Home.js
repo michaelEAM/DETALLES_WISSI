@@ -20,6 +20,15 @@ export default function Home() {
             <span className="home-btn-text">Mostrar Productos</span>
           </button>
 
+          {/* INVENTARIO */}
+          <button
+            className="home-btn home-btn-inventario"
+            onClick={() => navigate('/inventario')}
+          >
+            <span className="home-btn-icon">📋</span>
+            <span className="home-btn-text">Inventario</span>
+          </button>
+
           <button
             className="home-btn home-btn-caja"
             onClick={() => navigate('/caja')}
