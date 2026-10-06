@@ -2,6 +2,203 @@ import { supabase } from '../supabaseClient'
 
 // ✅ SUPABASE SERVICE - Funciones limpias y probadas
 // Upload image to Storage
+// =========================================================
+// AJUSTAR INVENTARIO FÍSICO
+// =========================================================
+
+export async function ajustarInventarioFisico(
+  productId,
+  cantidadFisica,
+  ubicacion
+) {
+  try {
+    // 1. Buscar producto actual
+    const { data: product, error: fetchError } = await supabase
+      .from('products')
+      .select(`
+        id,
+        name,
+        stock,
+        stock_bodega,
+        stock_tienda
+      `)
+      .eq('id', productId)
+      .single();
+
+    if (fetchError) {
+      throw new Error(
+        `Error obteniendo producto: ${fetchError.message}`
+      );
+    }
+
+    if (!product) {
+      throw new Error('Producto no encontrado');
+    }
+
+    // =======================================================
+    // STOCKS ANTERIORES
+    // =======================================================
+
+    const stockAnterior =
+      Number(product.stock || 0);
+
+    const stockBodegaAnterior =
+      Number(product.stock_bodega || 0);
+
+    const stockTiendaAnterior =
+      Number(product.stock_tienda || 0);
+
+    const cantidad =
+      Number(cantidadFisica);
+
+    if (!Number.isFinite(cantidad) || cantidad < 0) {
+      throw new Error(
+        `Cantidad física inválida para ${product.name}`
+      );
+    }
+
+    // =======================================================
+    // CALCULAR NUEVOS STOCKS
+    // =======================================================
+
+    let nuevoStockBodega =
+      stockBodegaAnterior;
+
+    let nuevoStockTienda =
+      stockTiendaAnterior;
+
+    if (ubicacion === 'bodega') {
+
+      nuevoStockBodega =
+        cantidad;
+
+    } else if (ubicacion === 'tienda') {
+
+      nuevoStockTienda =
+        cantidad;
+
+    } else {
+
+      throw new Error(
+        `Ubicación inválida: ${ubicacion}`
+      );
+
+    }
+
+    // El stock total es bodega + tienda
+    const nuevoStock =
+      nuevoStockBodega +
+      nuevoStockTienda;
+
+    // =======================================================
+    // CALCULAR DIFERENCIA
+    // =======================================================
+
+    const stockUbicacionAnterior =
+      ubicacion === 'bodega'
+        ? stockBodegaAnterior
+        : stockTiendaAnterior;
+
+    const diferencia =
+      cantidad -
+      stockUbicacionAnterior;
+
+    // =======================================================
+    // ACTUALIZAR PRODUCTO
+    // =======================================================
+
+    const { data: productoActualizado, error: updateError } =
+      await supabase
+        .from('products')
+        .update({
+          stock: nuevoStock,
+          stock_bodega: nuevoStockBodega,
+          stock_tienda: nuevoStockTienda
+        })
+        .eq('id', productId)
+        .select()
+        .single();
+
+    if (updateError) {
+      throw new Error(
+        `Error actualizando inventario: ${updateError.message}`
+      );
+    }
+
+    // =======================================================
+    // REGISTRAR MOVIMIENTO
+    // =======================================================
+
+    const tipoMovimiento =
+      diferencia === 0
+        ? 'AJUSTE_INVENTARIO'
+        : diferencia > 0
+          ? 'AJUSTE_ENTRADA'
+          : 'AJUSTE_SALIDA';
+
+    await registrarMovimiento({
+
+      producto_id:
+        productId,
+
+      tipo:
+        tipoMovimiento,
+
+      cantidad:
+        Math.abs(diferencia),
+
+      stock_bodega_anterior:
+        stockBodegaAnterior,
+
+      stock_bodega_nuevo:
+        nuevoStockBodega,
+
+      stock_tienda_anterior:
+        stockTiendaAnterior,
+
+      stock_tienda_nuevo:
+        nuevoStockTienda,
+
+      observaciones:
+        `Conteo físico - ${ubicacion}. ` +
+        `Stock anterior: ${stockUbicacionAnterior}. ` +
+        `Stock contado: ${cantidad}. ` +
+        `Diferencia: ${diferencia}.`
+
+    });
+
+    return {
+      success: true,
+
+      producto: productoActualizado,
+
+      diferencia,
+
+      stockAnterior,
+
+      nuevoStock,
+
+      stockBodegaAnterior,
+
+      nuevoStockBodega,
+
+      stockTiendaAnterior,
+
+      nuevoStockTienda
+    };
+
+  } catch (error) {
+
+    console.error(
+      '❌ Error ajustando inventario:',
+      error
+    );
+
+    throw error;
+  }
+}
+
+
 export async function uploadImage(file, categoryId, productName = 'product') {
   if (!file) throw new Error('No file provided');
   if (!categoryId) throw new Error('Category ID required');
@@ -123,6 +320,10 @@ export async function updateProduct(id, productData) {
 
   return data;
 }
+
+
+
+
 
 function getPathFromUrl(url) {
   const urlObj = new URL(url);

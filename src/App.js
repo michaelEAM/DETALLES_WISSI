@@ -13,6 +13,7 @@ import * as SupabaseService from './services/SupabaseService';
 import DataNormalizer from './utils/DataNormalizer';
 import AsistenteIA from './components/AsistenteIA';
 import Reporte from "./components/Reporte";
+import Inventario from './components/Inventario';
 
 function App() {
   const [products, setProducts] = useState([]);
@@ -20,7 +21,7 @@ function App() {
   const [currentCategoryProducts, setCurrentCategoryProducts] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
-  
+
   // ✅ Estado de autenticación (persistido en localStorage)
   const [isAuthenticated, setIsAuthenticated] = useState(() => {
     return localStorage.getItem('wissi_auth') === 'true';
@@ -41,23 +42,23 @@ function App() {
     try {
       setLoading(true);
       setError(null);
-      
+
       console.log('🔄 Iniciando carga de datos...');
-      
+
       const allProductsRaw = await SupabaseService.getProducts();
       const catsData = await SupabaseService.getCategories();
-      
+
       console.log('📥 Productos:', allProductsRaw.length, 'Categorías:', catsData.length);
 
       const categoriesNormalized = DataNormalizer.normalizeCategories(catsData);
-      
+
       const productsWithCats = allProductsRaw.map(product => ({
         ...product,
         category_name: categoriesNormalized.find(cat => cat.id === product.category_id)?.name || 'Sin categoría'
       }));
-      
+
       console.log('✅ Mapeo completo:', productsWithCats.length, 'productos con categoría');
-      
+
       const validation = DataNormalizer.validateNormalizedData({
         categories: categoriesNormalized,
         products: productsWithCats
@@ -81,7 +82,7 @@ function App() {
       setCurrentCategoryProducts(productsWithCats);
     } catch (error) {
       console.error('❌ Error fetching data:', error);
-      setError(`Error al cargar datos: ${error.message}`);
+      setError('Error al cargar datos: ' + error.message);
     } finally {
       setLoading(false);
     }
@@ -105,7 +106,7 @@ function App() {
     try {
       const entries = Object.fromEntries(formData.entries());
       let productData = {};
-      
+
       if (entries.producto) {
         productData = JSON.parse(entries.producto);
         if (productData.categoriaId) {
@@ -113,12 +114,12 @@ function App() {
           delete productData.categoriaId;
         }
       }
-      
+
       const imagenFile = entries.imagen;
       console.log('📤 DEBUG - ProductData:', productData);
       console.log('📤 DEBUG - CategoryID:', productData.category_id);
       console.log('📤 DEBUG - Imagen file:', !!imagenFile);
-      
+
       await SupabaseService.createProduct(productData, imagenFile);
       fetchData();
     } catch (error) {
@@ -131,18 +132,18 @@ function App() {
     try {
       const entries = Object.fromEntries(formData.entries());
       let productData = {};
-      
+
       if (entries.producto) {
         productData = JSON.parse(entries.producto);
       }
-      
+
       const imagenFile = entries.imagen;
       if (imagenFile) {
         const publicUrl = await SupabaseService.uploadImage(imagenFile, productData.category_id, productData.nombre);
         productData.image_url = publicUrl;
       }
-      
-      console.log('📤 Actualizando:', {id, productData});
+
+      console.log('📤 Actualizando:', { id, productData });
       await SupabaseService.updateProduct(id, productData, null);
       fetchData();
     } catch (error) {
@@ -209,23 +210,33 @@ function App() {
             <Routes>
               {/* Vista principal */}
               <Route path="/" element={<Home />} />
-              
+
+              {/* 📦 Inventario */}
+              <Route
+                path="/inventario"
+                element={
+                  <ProtectedRoute isAuthenticated={isAuthenticated}>
+                    <Inventario />
+                  </ProtectedRoute>
+                }
+              />
+
               {/*  Ver productos (público) */}
               <Route path="/productos" element={<ProductList products={products} categories={categories} />} />
-              
+
               {/*  Caja Registradora (público) */}
               <Route path="/caja" element={<CajaRegistradora products={products} />} />
-              
+
               {/* 🤖 Asistente IA */}
               <Route path="/ia" element={<AsistenteIA />} />
 
               {/*  Login */}
               <Route path="/login" element={<Login onLogin={handleLogin} />} />
 
-              
+
               {/*  Reporte */}
               <Route path="/reporte" element={<Reporte />} />
-              
+
               {/*  Rutas protegidas - solo para administradores */}
               <Route path="/dashboard" element={
                 <ProtectedRoute isAuthenticated={isAuthenticated}>
@@ -241,8 +252,8 @@ function App() {
                 <ProtectedRoute isAuthenticated={isAuthenticated}>
                 </ProtectedRoute>
               } />
-              
-              <Route path="*" element={<div style={{padding:20}}>Ruta no encontrada</div>} />
+
+              <Route path="*" element={<div style={{ padding: 20 }}>Ruta no encontrada</div>} />
             </Routes>
           </main>
 
