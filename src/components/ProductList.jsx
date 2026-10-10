@@ -13,11 +13,20 @@ const ProductList = memo(function ProductList({ products = [], categories = [] }
   const [showScanner, setShowScanner] = useState(false); // 🔹 estado del escáner
   const { addToCart } = useCart();
 
+  // ➕ NUEVO: estados de paginación
+  const [currentPage, setCurrentPage] = useState(1);
+  const productsPerPage = 30;
+
   // ➕ NUEVO: estados del modo "por llevar a tienda"
   const [modoAbastecer, setModoAbastecer] = useState(false);
   const [abastecer, setAbastecer] = useState([]);
   const [loadingAbastecer, setLoadingAbastecer] = useState(false);
   const [errorAbastecer, setErrorAbastecer] = useState(null);
+
+  // ➕ NUEVO: reiniciar la paginación al cambiar búsqueda o modo
+  useEffect(() => {
+    setCurrentPage(1);
+  }, [query, queryMode, modoAbastecer]);
 
   useEffect(() => {
     function onKey(e) {
@@ -144,8 +153,13 @@ const ProductList = memo(function ProductList({ products = [], categories = [] }
     })
     : baseProducts;
 
-  // ➕ NUEVO: en modo abastecer se ven todos; en modo normal sigue igual (10 primeros)
-  const visibleProducts = modoAbastecer ? filtered : (q ? filtered : filtered.slice(0, 10));
+  // ➕ NUEVO: paginación
+  const totalPages = Math.ceil(filtered.length / productsPerPage);
+
+  const visibleProducts = filtered.slice(
+    (currentPage - 1) * productsPerPage,
+    currentPage * productsPerPage
+  );
 
   return (
     <div className="product-list-wrapper">
@@ -228,7 +242,7 @@ const ProductList = memo(function ProductList({ products = [], categories = [] }
       )}
 
       {/* 🔹 Lista de productos */}
-      < div className="product-grid" >
+      <div className="product-grid">
         {
           visibleProducts.map(product => (
             <article className="product-card" key={product.id}>
@@ -295,7 +309,36 @@ const ProductList = memo(function ProductList({ products = [], categories = [] }
             </article>
           ))
         }
-      </div >
+      </div>
+
+      {/* ➕ NUEVO: Paginación de productos */}
+      {totalPages > 1 && (
+        <div className="pagination">
+          <button
+            onClick={() => setCurrentPage(currentPage - 1)}
+            disabled={currentPage === 1}
+          >
+            Anterior
+          </button>
+
+          {Array.from({ length: totalPages }, (_, i) => i + 1).map(page => (
+            <button
+              key={page}
+              className={currentPage === page ? 'active' : ''}
+              onClick={() => setCurrentPage(page)}
+            >
+              {page}
+            </button>
+          ))}
+
+          <button
+            onClick={() => setCurrentPage(currentPage + 1)}
+            disabled={currentPage === totalPages}
+          >
+            Siguiente
+          </button>
+        </div>
+      )}
 
       {modalSrc && (
         <div className="image-modal" onClick={closeModal} role="dialog" aria-modal="true">
@@ -314,7 +357,7 @@ const ProductList = memo(function ProductList({ products = [], categories = [] }
           </div>
         </div>
       )}
-      {/* <div className="search-count">Mostrando {filtered.length} de {products.length}</div> */}
+
       <Cart />
     </div >
   );

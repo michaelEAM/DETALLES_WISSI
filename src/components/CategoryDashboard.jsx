@@ -10,11 +10,11 @@ function emptyCategory(name, description) {
 export default function CategoryDashboard({ categories, products, onAddCategory, onDeleteCategory }) {
   // Filtrar productos por categoría para dashboard
   const getCategoryProducts = (catId) => {
-    return products.filter(p => String(p.category_id) === String(catId)).slice(0, 4);
+    return products.filter(p => String(p.category_id) === String(catId)).slice(0, 5);
   };
   const navigate = useNavigate();
   const [creating, setCreating] = useState(false);
-  const [newName, setNewName] = useState(''); 
+  const [newName, setNewName] = useState('');
   const [newDescription, setNewDescription] = useState('');
 
   async function handleAddCategory() {
@@ -65,10 +65,10 @@ export default function CategoryDashboard({ categories, products, onAddCategory,
           const catProducts = getCategoryProducts(cat.id);
           return (
             <div className="category-card-enhanced" key={cat.id}>
-             
-              
+
+
               <div className="category-header-section">
-                <h3 className="category-name" onClick={() => handleCategoryClick(cat)} style={{cursor: 'pointer'}}>
+                <h3 className="category-name" onClick={() => handleCategoryClick(cat)} style={{ cursor: 'pointer' }}>
                   {cat.name}
                 </h3>
                 <div className="category-count">
@@ -84,7 +84,7 @@ export default function CategoryDashboard({ categories, products, onAddCategory,
                 ) : (
                   <div className="product-previews">
                     {catProducts.map(product => (
-                      <img 
+                      <img
                         key={product.id}
                         src={product.image_url || product.imagenUrl}
                         alt={product.name}
