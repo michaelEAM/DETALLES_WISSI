@@ -888,6 +888,9 @@ export default function CajaRegistradora({ products = [] }) {
       // MOSTRAR FACTURA
       setShowReceipt(true);
 
+      // Recargar productos (stock actualizado)
+      window.dispatchEvent(new Event('checkout-success'));
+
       setMessage({
         type: 'success',
         text:
@@ -1550,7 +1553,7 @@ export default function CajaRegistradora({ products = [] }) {
 
 const getProductImage = product =>
   product.image_url ||
- 
+
   '';
 
 function ProductImage({ src, alt }) {
@@ -2587,7 +2590,7 @@ function CajaRegistradoraMobile({
                         )}
 
                         <small>
-                         CD: {item.code || 'N/A'}
+                          CD: {item.code || 'N/A'}
                         </small>
 
                         <p>

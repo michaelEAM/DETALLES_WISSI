@@ -38,10 +38,10 @@ function App() {
   }, []);
 
   // Fetch categories and products from Supabase on mount
-  const fetchData = useCallback(async () => {
-    try {
-      setLoading(true);
-      setError(null);
+  const fetchData = useCallback(async (silent = false) => {
+     try {
+    if (!silent) setLoading(true);
+    setError(null);
 
       console.log('🔄 Iniciando carga de datos...');
 
@@ -95,9 +95,9 @@ function App() {
   // 🛒 Escuchar evento de compra exitosa para recargar datos
   useEffect(() => {
     function handleCheckoutSuccess() {
-      console.log('✅ Compra exitosa, recargando productos...');
-      fetchData();
-    }
+  console.log('✅ Compra exitosa, recargando productos...');
+  fetchData(true);
+}
     window.addEventListener('checkout-success', handleCheckoutSuccess);
     return () => window.removeEventListener('checkout-success', handleCheckoutSuccess);
   }, [fetchData]);
@@ -196,7 +196,7 @@ function App() {
         <div style={{ padding: 20, textAlign: 'center', color: 'red' }}>
           Error: {error}
           <br />
-          <button onClick={fetchData}>Reintentar</button>
+          <button onClick={() => fetchData()}>Reintentar</button>
         </div>
       </div>
     );
