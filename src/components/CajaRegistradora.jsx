@@ -18,7 +18,7 @@ export default function CajaRegistradora({ products = [] }) {
   const navigate = useNavigate();
 
   // ============================================================
-  // cientes
+  // clientes
   // ============================================================
 
   const [selectedClient, setSelectedClient] =
@@ -160,6 +160,8 @@ export default function CajaRegistradora({ products = [] }) {
         ''
       ).toLowerCase();
 
+      // ✅ CAMBIO: búsqueda por código EXACTA
+      // (antes: code.includes(search))
       if (searchType === 'codigo') {
         return code.trim() === search;
       }
@@ -242,10 +244,7 @@ export default function CajaRegistradora({ products = [] }) {
         quickSaleProduct.precio
       );
 
-    // ============================================================
     // VALIDAR CATEGORÍA
-    // ============================================================
-
     if (!categoria) {
 
       setMessage({
@@ -256,10 +255,7 @@ export default function CajaRegistradora({ products = [] }) {
       return;
     }
 
-    // ============================================================
     // VALIDAR NOMBRE
-    // ============================================================
-
     if (!nombre) {
 
       setMessage({
@@ -270,10 +266,7 @@ export default function CajaRegistradora({ products = [] }) {
       return;
     }
 
-    // ============================================================
     // VALIDAR CANTIDAD
-    // ============================================================
-
     if (
       !Number.isFinite(cantidad) ||
       cantidad < 1
@@ -287,10 +280,7 @@ export default function CajaRegistradora({ products = [] }) {
       return;
     }
 
-    // ============================================================
     // VALIDAR PRECIO
-    // ============================================================
-
     if (
       !Number.isFinite(precio) ||
       precio <= 0
@@ -304,19 +294,13 @@ export default function CajaRegistradora({ products = [] }) {
       return;
     }
 
-    // ============================================================
     // ID TEMPORAL
-    // ============================================================
-
     const quickId =
       `quick-${Date.now()}-${Math.random()
         .toString(36)
         .substring(2, 9)}`;
 
-    // ============================================================
     // CREAR PRODUCTO DE VENTA RÁPIDA
-    // ============================================================
-
     const quickItem = {
 
       id:
@@ -355,31 +339,19 @@ export default function CajaRegistradora({ products = [] }) {
 
     };
 
-    // ============================================================
     // AGREGAR AL CARRITO
-    // ============================================================
-
     setCartItems(prev => [
       ...prev,
       quickItem
     ]);
 
-    // ============================================================
     // CERRAR MODAL
-    // ============================================================
-
     setShowQuickSaleModal(false);
 
-    // ============================================================
     // LIMPIAR FORMULARIO
-    // ============================================================
-
     resetQuickSaleForm();
 
-    // ============================================================
     // MENSAJE
-    // ============================================================
-
     setMessage({
 
       type:
@@ -566,9 +538,7 @@ export default function CajaRegistradora({ products = [] }) {
             };
           }
 
-          // ----------------------------------------------------
           // VENTA RÁPIDA
-          // ----------------------------------------------------
           if (
             item.tipo === 'venta_rapida' ||
             item.es_venta_rapida
@@ -579,9 +549,7 @@ export default function CajaRegistradora({ products = [] }) {
             };
           }
 
-          // ----------------------------------------------------
           // PRODUCTO NORMAL
-          // ----------------------------------------------------
           if (
             quantity >
             Number(item.stock_tienda || 0)
@@ -813,9 +781,7 @@ export default function CajaRegistradora({ products = [] }) {
     setMessage(null);
 
     try {
-      // --------------------------------------------------------
       // INFORMACIÓN DEL PAGO
-      // --------------------------------------------------------
       const paymentData = {
         metodo_pago: paymentMethod,
 
@@ -838,18 +804,14 @@ export default function CajaRegistradora({ products = [] }) {
         cliente_id: selectedClient?.id || null
       };
 
-      // --------------------------------------------------------
       // REGISTRAR VENTA
-      // --------------------------------------------------------
       const result =
         await SupabaseService.finalizarVentaCaja(
           cartItems,
           paymentData
         );
 
-      // --------------------------------------------------------
       // CONSTRUIR INFORMACIÓN DE LA FACTURA
-      // --------------------------------------------------------
       const saleItems =
         result?.items ||
         cartItems.map(item => ({
@@ -869,9 +831,7 @@ export default function CajaRegistradora({ products = [] }) {
       const saleData = {
         ...result,
 
-        // ========================================================
         // CLIENTE
-        // ========================================================
         cliente: selectedClient
           ? {
             id: selectedClient.id,
@@ -917,9 +877,7 @@ export default function CajaRegistradora({ products = [] }) {
 
       setLastSale(saleData);
 
-      // --------------------------------------------------------
       // LIMPIAR VENTA
-      // --------------------------------------------------------
       setCartItems([]);
       setDiscount(0);
       setAmountReceived('');
@@ -927,9 +885,7 @@ export default function CajaRegistradora({ products = [] }) {
 
       setShowPaymentModal(false);
 
-      // --------------------------------------------------------
       // MOSTRAR FACTURA
-      // --------------------------------------------------------
       setShowReceipt(true);
 
       setMessage({
@@ -1231,6 +1187,12 @@ export default function CajaRegistradora({ products = [] }) {
                     key={product.id}
                   >
 
+                    {/* ✅ NUEVO: IMAGEN DEL PRODUCTO */}
+                    <ProductImage
+                      src={getProductImage(product)}
+                      alt={getProductName(product)}
+                    />
+
                     <div className="product-header">
 
                       <h3>
@@ -1377,7 +1339,7 @@ export default function CajaRegistradora({ products = [] }) {
                         )}
 
                         <small>
-                          ${formatMoney(item.price)} c/u
+                          CD: {item.code || 'N/A'}
                         </small>
 
                         <strong>
@@ -1583,6 +1545,42 @@ export default function CajaRegistradora({ products = [] }) {
 
 
 // =================================================================
+// ✅ NUEVO: IMAGEN DE PRODUCTO
+// =================================================================
+
+const getProductImage = product =>
+  product.image_url ||
+ 
+  '';
+
+function ProductImage({ src, alt }) {
+  const [failed, setFailed] = useState(false);
+
+  useEffect(() => {
+    setFailed(false);
+  }, [src]);
+
+  if (!src || failed) {
+    return (
+      <div className="product-img-placeholder">
+        📦
+      </div>
+    );
+  }
+
+  return (
+    <img
+      src={src}
+      alt={alt}
+      className="product-img"
+      loading="lazy"
+      onError={() => setFailed(true)}
+    />
+  );
+}
+
+
+// =================================================================
 // MODAL VENTA RÁPIDA
 // =================================================================
 
@@ -1606,16 +1604,6 @@ function QuickSaleModal({
 
     <div className="quick-sale-box">
 
-      {/* ======================================================
-            HEADER
-        ====================================================== */}
-
-
-
-      {/* ======================================================
-            FORMULARIO
-        ====================================================== */}
-
       <div className="quick-sale-form">
 
         {/* CATEGORÍA */}
@@ -1631,9 +1619,7 @@ function QuickSaleModal({
             </div>
           </div>
 
-          {/* ======================================================
-            INFORMACIÓN
-        ====================================================== */}
+          {/* INFORMACIÓN */}
 
           <div className="quick-sale-text">
 
@@ -1753,9 +1739,7 @@ function QuickSaleModal({
 
         </div>
 
-        {/* ==================================================
-              TOTAL
-          ================================================== */}
+        {/* TOTAL */}
 
         {Number(product.cantidad) > 0 &&
           Number(product.precio) > 0 && (
@@ -1777,9 +1761,8 @@ function QuickSaleModal({
             </div>
 
           )}
-        {/* ======================================================
-            BOTONES
-        ====================================================== */}
+
+        {/* BOTONES */}
 
         <div className="quick-sale-actions">
 
@@ -1806,10 +1789,7 @@ function QuickSaleModal({
         </div>
       </div>
 
-
-
     </div>
-
 
   );
 }
@@ -1879,9 +1859,7 @@ function PaymentModal({
 
       <div className="payment-modal">
 
-        {/* =====================================================
-            HEADER
-        ===================================================== */}
+        {/* HEADER */}
 
         <div className="payment-header">
 
@@ -1895,9 +1873,7 @@ function PaymentModal({
           </div>
         </div>
 
-        {/* =====================================================
-            TOTAL
-        ===================================================== */}
+        {/* TOTAL */}
 
         <div className="payment-total">
 
@@ -1911,9 +1887,7 @@ function PaymentModal({
 
         </div>
 
-        {/* =====================================================
-            CLIENTE
-        ===================================================== */}
+        {/* CLIENTE */}
 
         <div className="client-section">
 
@@ -1983,9 +1957,7 @@ function PaymentModal({
 
         </div>
 
-        {/* =====================================================
-            MÉTODOS DE PAGO
-        ===================================================== */}
+        {/* MÉTODOS DE PAGO */}
 
         <div className="payment-methods">
 
@@ -2019,9 +1991,7 @@ function PaymentModal({
 
         </div>
 
-        {/* =====================================================
-            EFECTIVO
-        ===================================================== */}
+        {/* EFECTIVO */}
 
         {paymentMethod === 'efectivo' && (
 
@@ -2168,9 +2138,7 @@ function PaymentModal({
 
         )}
 
-        {/* =====================================================
-            OTROS MÉTODOS
-        ===================================================== */}
+        {/* OTROS MÉTODOS */}
 
         {paymentMethod !== 'efectivo' && (
 
@@ -2198,9 +2166,7 @@ function PaymentModal({
 
         )}
 
-        {/* =====================================================
-            BOTONES
-        ===================================================== */}
+        {/* BOTONES */}
 
         <div className="payment-actions">
 
@@ -2231,9 +2197,7 @@ function PaymentModal({
 
       </div>
 
-      {/* =====================================================
-          MODAL BUSCAR CLIENTE
-      ===================================================== */}
+      {/* MODAL BUSCAR CLIENTE */}
 
       {showClientSearch && (
         <ClientSearchModal
@@ -2252,9 +2216,7 @@ function PaymentModal({
         />
       )}
 
-      {/* =====================================================
-          MODAL NUEVO CLIENTE
-      ===================================================== */}
+      {/* MODAL NUEVO CLIENTE */}
 
       {showClientForm && (
         <ClientFormModal
@@ -2480,6 +2442,15 @@ function CajaRegistradoraMobile({
               className="caja-product-card-mobile"
               key={product.id}
             >
+
+              {/* ✅ NUEVO: IMAGEN DEL PRODUCTO */}
+              <ProductImage
+                src={getProductImage(product)}
+                alt={
+                  product.name ||
+                  product.nombre
+                }
+              />
 
               <div>
 
@@ -2870,16 +2841,10 @@ function ReceiptModal({
 
       let ticket = '';
 
-      // ----------------------------------------------------------
       // INICIALIZAR
-      // ----------------------------------------------------------
-
       ticket += initialize;
 
-      // ----------------------------------------------------------
       // ENCABEZADO
-      // ----------------------------------------------------------
-
       ticket += center;
 
       ticket += boldOn;
@@ -2891,10 +2856,7 @@ function ReceiptModal({
 
       ticket += separator;
 
-      // ----------------------------------------------------------
       // FACTURA
-      // ----------------------------------------------------------
-
       ticket += left;
 
       ticket +=
@@ -2909,10 +2871,7 @@ function ReceiptModal({
 
       ticket += separator;
 
-      // ----------------------------------------------------------
       // CLIENTE
-      // ----------------------------------------------------------
-
       if (sale.cliente) {
 
         const cliente =
@@ -2953,10 +2912,7 @@ function ReceiptModal({
         ticket += separator;
       }
 
-      // ----------------------------------------------------------
       // PRODUCTOS
-      // ----------------------------------------------------------
-
       ticket += boldOn;
       ticket += 'PRODUCTOS\n';
       ticket += boldOff;
@@ -3004,10 +2960,7 @@ function ReceiptModal({
 
       ticket += separator;
 
-      // ----------------------------------------------------------
       // TOTALES
-      // ----------------------------------------------------------
-
       const subtotal =
         Number(
           sale.subtotal ??
@@ -3046,19 +2999,13 @@ function ReceiptModal({
 
       ticket += separator;
 
-      // ----------------------------------------------------------
       // FORMA DE PAGO
-      // ----------------------------------------------------------
-
       ticket +=
         `Forma de pago: ${sale.metodo_pago ||
         'No registrada'
         }\n`;
 
-      // ----------------------------------------------------------
       // EFECTIVO
-      // ----------------------------------------------------------
-
       if (
         sale.metodo_pago ===
         'efectivo'
@@ -3077,10 +3024,7 @@ function ReceiptModal({
 
       ticket += '\n';
 
-      // ----------------------------------------------------------
       // PIE
-      // ----------------------------------------------------------
-
       ticket += center;
 
       ticket +=
@@ -3096,10 +3040,7 @@ function ReceiptModal({
       ticket +=
         '\n\n\n';
 
-      // ----------------------------------------------------------
       // CORTE
-      // ----------------------------------------------------------
-
       ticket += cut;
 
       await QZTrayService.imprimir(
@@ -3129,6 +3070,7 @@ function ReceiptModal({
 
   // =================================================================
   // MODAL BUSCAR CLIENTE
+  // (definido aquí dentro, igual que en tu código original)
   // =================================================================
 
   function ClientSearchModal({
@@ -3152,10 +3094,6 @@ function ReceiptModal({
       try {
 
         setLoading(true);
-
-        // Si todavía no tienes una función de clientes
-        // en SupabaseService, simplemente no se realiza
-        // ninguna consulta.
 
         if (
           typeof SupabaseService.buscarClientes !==
@@ -3623,9 +3561,7 @@ function ReceiptModal({
 
         let yPos = 20;
 
-        // ------------------------------------------------------
         // ENCABEZADO
-        // ------------------------------------------------------
         doc.setFontSize(16);
 
         doc.text(
@@ -3665,10 +3601,7 @@ function ReceiptModal({
 
         yPos += 10;
 
-        // ------------------------------------------------------
         // DATOS DEL CLIENTE
-        // ------------------------------------------------------
-
         if (sale.cliente) {
 
           const cliente = sale.cliente;
@@ -3738,10 +3671,7 @@ function ReceiptModal({
           yPos += 8;
         }
 
-        // ------------------------------------------------------
         // TABLA
-        // ------------------------------------------------------
-
         doc.setFontSize(9);
 
         doc.text(
@@ -3844,9 +3774,7 @@ function ReceiptModal({
           yPos += 7;
         });
 
-        // ------------------------------------------------------
         // TOTALES
-        // ------------------------------------------------------
         yPos += 5;
 
         doc.line(
@@ -3915,9 +3843,7 @@ function ReceiptModal({
 
         doc.setFontSize(10);
 
-        // ------------------------------------------------------
         // FORMA DE PAGO
-        // ------------------------------------------------------
         doc.text(
           `Forma de pago: ${sale.metodo_pago ||
           'No registrada'
@@ -3926,9 +3852,7 @@ function ReceiptModal({
           yPos
         );
 
-        // ------------------------------------------------------
         // EFECTIVO
-        // ------------------------------------------------------
         if (
           sale.metodo_pago ===
           'efectivo'
@@ -3954,9 +3878,7 @@ function ReceiptModal({
           );
         }
 
-        // ------------------------------------------------------
         // GUARDAR
-        // ------------------------------------------------------
         doc.save(
           `factura-${sale.numero_factura ||
           'venta'
@@ -4226,3 +4148,4 @@ function ReceiptModal({
     </div>
   );
 }
+
