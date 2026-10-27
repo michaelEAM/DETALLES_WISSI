@@ -2577,33 +2577,13 @@ function CajaRegistradoraMobile({
                       key={item.id}
                     >
 
-                      <div>
-
-                        <h4>
-                          {item.name}
-                        </h4>
-
-                        {isQuickSale && (
-                          <small>
-                            ⚡ Venta rápida
-                          </small>
-                        )}
-
-                        <small>
-                          CD: {item.code || 'N/A'}
-                        </small>
-
-                        <p>
-                          $
-                          {formatMoney(
-                            Number(item.price) *
-                            Number(
-                              item.cantidad
-                            )
-                          )}
-                        </p>
-
+                      <div className="item-info">
+                        <h4>{item.name}</h4>
+                        {isQuickSale && <small>⚡ Venta rápida</small>}
+                        <small>CD: {item.code || 'N/A'}</small>
+                        <strong>${formatMoney(Number(item.price) * Number(item.cantidad))}</strong>
                       </div>
+
 
                       <div className="qty-controls-mobile">
 
@@ -2636,6 +2616,7 @@ function CajaRegistradoraMobile({
                               event.target.value
                             )
                           }
+                          className="qty-input"
                         />
 
                         <button
