@@ -2587,8 +2587,7 @@ function CajaRegistradoraMobile({
                         )}
 
                         <small>
-                          ${formatMoney(item.price)}
-                          {' '}c/u
+                         CD: {item.code || 'N/A'}
                         </small>
 
                         <p>
