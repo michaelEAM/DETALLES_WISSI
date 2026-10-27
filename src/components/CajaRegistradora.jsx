@@ -161,7 +161,7 @@ export default function CajaRegistradora({ products = [] }) {
       ).toLowerCase();
 
       if (searchType === 'codigo') {
-        return code.includes(search);
+        return code.trim() === search;
       }
 
       return (
