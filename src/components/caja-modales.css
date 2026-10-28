@@ -1,0 +1,930 @@
+/* ═══════════════════════════════════════════════════════════ */
+/* CAJA: MODALES DE VENTA RÁPIDA Y COBRO                        */
+/* Importar DESPUÉS de caja-registradora.css                    */
+/* Clases nuevas: pos-*, qs-*, pm-*  (no pisan las anteriores)  */
+/* ═══════════════════════════════════════════════════════════ */
+
+/* ───────────── Base compartida ───────────── */
+
+.pos-overlay {
+  --pos-primary: #5a5fd8;
+  --pos-primary-dark: #4a4ec0;
+  --pos-primary-tint: #eeeffd;
+  --pos-primary-line: #d3d6fa;
+  --pos-ink: #1f1d33;
+  --pos-muted: #6a6880;
+  --pos-line: #e4e2ee;
+  --pos-surface: #f6f5fb;
+  --pos-ok: #15803d;
+  --pos-ok-deep: #116b33;
+  --pos-ok-tint: #ecfdf3;
+  --pos-ok-line: #b7ebc9;
+  --pos-bad: #b42318;
+  --pos-bad-tint: #fef3f2;
+  --pos-bad-line: #fecdca;
+  --pos-amber: #f5a623;
+  --pos-amber-deep: #8a4b00;
+  --pos-amber-tint: #fff7e3;
+  --pos-amber-line: #fbd98a;
+
+  position: fixed;
+  inset: 0;
+  z-index: 1100;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+  background: rgba(24, 22, 44, 0.58);
+  color: var(--pos-ink);
+  animation: pos-fade 0.18s ease-out;
+}
+
+.pos-overlay,
+.pos-overlay *,
+.pos-overlay *::before,
+.pos-overlay *::after {
+  box-sizing: border-box;
+}
+
+.pos-overlay button,
+.pos-overlay input {
+  font: inherit;
+}
+
+.pos-overlay h2,
+.pos-overlay p {
+  margin: 0;
+}
+
+.pos-sheet {
+  width: 100%;
+  max-width: 520px;
+  max-height: calc(100vh - 32px);
+  max-height: calc(100dvh - 32px);
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  background: #fff;
+  border-radius: 20px;
+  box-shadow: 0 24px 60px rgba(24, 22, 44, 0.35);
+  overflow: hidden;
+  animation: pos-pop 0.22s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+.pm-sheet {
+  max-width: 560px;
+}
+
+/* Encabezado */
+
+.pos-head {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 18px 20px;
+  border-bottom: 1px solid var(--pos-line);
+}
+
+.pos-head-icon {
+  flex: none;
+  width: 46px;
+  height: 46px;
+  display: grid;
+  place-items: center;
+  border-radius: 14px;
+  font-size: 22px;
+}
+
+.qs-icon {
+  background: var(--pos-amber);
+  box-shadow: 0 6px 14px rgba(245, 166, 35, 0.4);
+}
+
+.pm-icon {
+  background: var(--pos-primary);
+  box-shadow: 0 6px 14px rgba(90, 95, 216, 0.35);
+}
+
+.pos-head-text {
+  flex: 1;
+  min-width: 0;
+}
+
+.pos-head-text h2 {
+  font-size: 19px;
+  font-weight: 800;
+  line-height: 1.2;
+  color: var(--pos-ink);
+}
+
+.pos-head-text p {
+  margin-top: 2px;
+  font-size: 13px;
+  line-height: 1.35;
+  color: var(--pos-muted);
+}
+
+.pos-close {
+  flex: none;
+  width: 40px;
+  height: 40px;
+  border: 0;
+  border-radius: 50%;
+  background: var(--pos-surface);
+  color: var(--pos-muted);
+  font-size: 16px;
+  cursor: pointer;
+  transition: background 0.15s, color 0.15s;
+}
+
+.pos-close:hover:not(:disabled) {
+  background: var(--pos-line);
+  color: var(--pos-ink);
+}
+
+/* Cuerpo y pie */
+
+.pos-body {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  padding: 18px 20px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.pos-foot {
+  padding: 14px 20px calc(14px + env(safe-area-inset-bottom, 0px));
+  border-top: 1px solid var(--pos-line);
+  background: #fff;
+}
+
+.pos-actions {
+  display: grid;
+  grid-template-columns: 1fr 1.7fr;
+  gap: 10px;
+}
+
+.pos-hint {
+  margin: 0 0 10px;
+  text-align: center;
+  font-size: 13px;
+  color: var(--pos-muted);
+}
+
+/* Campos */
+
+.pos-field {
+  display: block;
+  min-width: 0;
+}
+
+.pos-label {
+  display: block;
+  margin-bottom: 8px;
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--pos-ink);
+}
+
+.pos-optional {
+  font-weight: 500;
+  color: var(--pos-muted);
+}
+
+.pos-input {
+  width: 100%;
+  min-height: 50px;
+  padding: 0 14px;
+  border: 1.5px solid var(--pos-line);
+  border-radius: 12px;
+  background: #fff;
+  color: var(--pos-ink);
+  font-size: 16px; /* evita el zoom automático de iOS */
+  transition: border-color 0.15s, box-shadow 0.15s;
+}
+
+.pos-input::placeholder {
+  color: #aaa8bd;
+}
+
+.pos-input:focus {
+  outline: none;
+  border-color: var(--pos-primary);
+  box-shadow: 0 0 0 4px rgba(90, 95, 216, 0.18);
+}
+
+.pos-input:disabled {
+  background: var(--pos-surface);
+}
+
+.pos-overlay input[type='number'] {
+  -moz-appearance: textfield;
+  appearance: textfield;
+}
+
+.pos-overlay input[type='number']::-webkit-outer-spin-button,
+.pos-overlay input[type='number']::-webkit-inner-spin-button {
+  -webkit-appearance: none;
+  margin: 0;
+}
+
+/* Campo con símbolo $ */
+
+.pos-money {
+  position: relative;
+}
+
+.pos-money > span {
+  position: absolute;
+  top: 50%;
+  left: 14px;
+  transform: translateY(-50%);
+  font-weight: 700;
+  color: var(--pos-muted);
+  pointer-events: none;
+}
+
+.pos-money .pos-input {
+  padding-left: 30px;
+  font-weight: 700;
+}
+
+.pos-money.is-large .pos-input {
+  min-height: 58px;
+  padding-left: 38px;
+  font-size: 26px;
+  font-weight: 800;
+  letter-spacing: -0.01em;
+}
+
+.pos-money.is-large > span {
+  left: 16px;
+  font-size: 22px;
+}
+
+/* Contador de cantidad */
+
+.pos-stepper {
+  display: grid;
+  grid-template-columns: 46px minmax(0, 1fr) 46px;
+  height: 50px;
+  border: 1.5px solid var(--pos-line);
+  border-radius: 12px;
+  background: #fff;
+  overflow: hidden;
+  transition: border-color 0.15s, box-shadow 0.15s;
+}
+
+.pos-stepper:focus-within {
+  border-color: var(--pos-primary);
+  box-shadow: 0 0 0 4px rgba(90, 95, 216, 0.18);
+}
+
+.pos-stepper button {
+  border: 0;
+  background: var(--pos-surface);
+  color: var(--pos-ink);
+  font-size: 20px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: background 0.15s;
+}
+
+.pos-stepper button:hover:not(:disabled) {
+  background: var(--pos-primary-tint);
+}
+
+.pos-stepper button:disabled {
+  color: #b9b7c9;
+  cursor: not-allowed;
+}
+
+.pos-stepper input {
+  min-width: 0;
+  width: 100%;
+  border: 0;
+  background: transparent;
+  color: var(--pos-ink);
+  font-size: 17px;
+  font-weight: 800;
+  text-align: center;
+}
+
+.pos-stepper input:focus {
+  outline: none;
+}
+
+/* Botones */
+
+.pos-btn {
+  min-height: 50px;
+  padding: 0 18px;
+  border: 0;
+  border-radius: 12px;
+  font-size: 15px;
+  font-weight: 700;
+  line-height: 1.2;
+  cursor: pointer;
+  transition: background 0.15s, box-shadow 0.15s, transform 0.1s,
+    opacity 0.15s;
+}
+
+.pos-btn:active:not(:disabled) {
+  transform: scale(0.98);
+}
+
+.pos-btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.pos-btn-ghost {
+  background: var(--pos-surface);
+  color: var(--pos-ink);
+}
+
+.pos-btn-ghost:hover:not(:disabled) {
+  background: var(--pos-line);
+}
+
+.pos-btn-primary {
+  background: var(--pos-primary);
+  color: #fff;
+  box-shadow: 0 8px 18px rgba(90, 95, 216, 0.32);
+}
+
+.pos-btn-primary:hover:not(:disabled) {
+  background: var(--pos-primary-dark);
+}
+
+.pos-btn-success {
+  background: var(--pos-ok);
+  color: #fff;
+  box-shadow: 0 8px 18px rgba(21, 128, 61, 0.3);
+}
+
+.pos-btn-success:hover:not(:disabled) {
+  background: var(--pos-ok-deep);
+}
+
+.pos-btn-primary:disabled,
+.pos-btn-success:disabled {
+  box-shadow: none;
+}
+
+.pos-btn-soft {
+  background: var(--pos-primary-tint);
+  border: 1px solid var(--pos-primary-line);
+  color: var(--pos-primary-dark);
+}
+
+.pos-btn-soft:hover:not(:disabled) {
+  background: #e3e5fc;
+}
+
+.pos-link {
+  padding: 8px 4px;
+  border: 0;
+  background: none;
+  color: var(--pos-primary-dark);
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.pos-link:hover:not(:disabled) {
+  text-decoration: underline;
+}
+
+/* Foco visible para teclado */
+
+.pos-overlay button:focus-visible {
+  outline: 3px solid rgba(90, 95, 216, 0.5);
+  outline-offset: 2px;
+}
+
+/* ───────────── Venta rápida ───────────── */
+
+.qs-chips {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.qs-chip {
+  min-height: 68px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  padding: 8px 4px;
+  border: 1.5px solid var(--pos-line);
+  border-radius: 14px;
+  background: #fff;
+  color: var(--pos-ink);
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.15;
+  text-align: center;
+  cursor: pointer;
+  transition: border-color 0.15s, background 0.15s, box-shadow 0.15s;
+}
+
+.qs-chip > span {
+  font-size: 22px;
+  line-height: 1;
+}
+
+.qs-chip:hover:not(:disabled) {
+  border-color: var(--pos-primary-line);
+  background: var(--pos-surface);
+}
+
+.qs-chip.is-active {
+  border-color: var(--pos-primary);
+  background: var(--pos-primary-tint);
+  color: var(--pos-primary-dark);
+  font-weight: 800;
+  box-shadow: 0 0 0 3px rgba(90, 95, 216, 0.15);
+}
+
+.qs-row {
+  display: grid;
+  grid-template-columns: 1fr 1.15fr;
+  gap: 12px;
+}
+
+.qs-prices {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 8px;
+  margin-top: -8px;
+}
+
+.qs-price {
+  min-height: 40px;
+  padding: 0;
+  border: 1.5px solid var(--pos-line);
+  border-radius: 999px;
+  background: #fff;
+  color: var(--pos-muted);
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: border-color 0.15s, background 0.15s, color 0.15s;
+}
+
+.qs-price:hover:not(:disabled),
+.qs-price.is-active {
+  border-color: var(--pos-primary);
+  background: var(--pos-primary-tint);
+  color: var(--pos-primary-dark);
+}
+
+.qs-total {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  padding: 16px 18px;
+  border: 1.5px dashed var(--pos-line);
+  border-radius: 16px;
+  background: var(--pos-surface);
+  color: var(--pos-muted);
+  font-size: 15px;
+  font-weight: 600;
+  transition: background 0.2s, border-color 0.2s, color 0.2s;
+}
+
+.qs-total strong {
+  font-size: 28px;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  font-variant-numeric: tabular-nums;
+}
+
+.qs-total.is-ready {
+  border: 1.5px solid var(--pos-amber-line);
+  background: var(--pos-amber-tint);
+  color: var(--pos-amber-deep);
+}
+
+/* ───────────── Cobrar venta ───────────── */
+
+/* El único bloque con degradado: aquí se concentra la atención */
+.pm-total {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 16px 22px;
+  border-radius: 18px;
+  background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+  color: #fff;
+  box-shadow: 0 12px 28px rgba(118, 75, 162, 0.32);
+}
+
+.pm-total span {
+  font-size: 15px;
+  font-weight: 600;
+  opacity: 0.9;
+}
+
+.pm-total strong {
+  font-size: clamp(30px, 8vw, 42px);
+  font-weight: 800;
+  line-height: 1;
+  letter-spacing: -0.02em;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Cliente */
+
+.pm-client-actions {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
+
+.pm-client-selected {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 12px;
+  border: 1px solid var(--pos-ok-line);
+  border-radius: 14px;
+  background: var(--pos-ok-tint);
+}
+
+.pm-avatar {
+  flex: none;
+  width: 40px;
+  height: 40px;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  background: var(--pos-ok);
+  color: #fff;
+  font-weight: 800;
+}
+
+.pm-client-text {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.pm-client-text strong {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 15px;
+}
+
+.pm-client-text small {
+  color: var(--pos-muted);
+  font-size: 13px;
+}
+
+/* Formas de pago */
+
+.pm-methods {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.pm-method {
+  position: relative;
+  min-height: 74px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  padding: 10px 4px;
+  border: 1.5px solid var(--pos-line);
+  border-radius: 14px;
+  background: #fff;
+  color: var(--pos-ink);
+  font-size: 13.5px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: border-color 0.15s, background 0.15s, box-shadow 0.15s;
+}
+
+.pm-method-icon {
+  font-size: 26px;
+  line-height: 1;
+}
+
+.pm-method:hover:not(:disabled) {
+  border-color: var(--pos-primary-line);
+  background: var(--pos-surface);
+}
+
+.pm-method.is-active {
+  border-color: var(--pos-primary);
+  background: var(--pos-primary-tint);
+  color: var(--pos-primary-dark);
+  box-shadow: 0 0 0 3px rgba(90, 95, 216, 0.15);
+}
+
+.pm-method.is-active::after {
+  content: '✓';
+  position: absolute;
+  top: 6px;
+  right: 6px;
+  width: 18px;
+  height: 18px;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  background: var(--pos-primary);
+  color: #fff;
+  font-size: 12px;
+  font-weight: 800;
+}
+
+/* Efectivo */
+
+.pm-cash {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.pm-bills {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.pm-bill {
+  min-height: 44px;
+  padding: 0 4px;
+  border: 1.5px solid var(--pos-line);
+  border-radius: 12px;
+  background: #fff;
+  color: var(--pos-ink);
+  font-size: 14px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: border-color 0.15s, background 0.15s;
+}
+
+.pm-bill:hover:not(:disabled) {
+  border-color: var(--pos-primary-line);
+  background: var(--pos-surface);
+}
+
+.pm-bill.is-exact {
+  grid-column: span 2;
+  background: var(--pos-primary-tint);
+  border-color: var(--pos-primary-line);
+  color: var(--pos-primary-dark);
+}
+
+.pm-bill.is-active {
+  border-color: var(--pos-primary);
+  background: var(--pos-primary);
+  color: #fff;
+}
+
+.pm-status {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 18px;
+  border: 1.5px solid transparent;
+  border-radius: 14px;
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.pm-status strong {
+  font-size: 26px;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  font-variant-numeric: tabular-nums;
+}
+
+.pm-status.is-idle {
+  justify-content: center;
+  background: var(--pos-surface);
+  color: var(--pos-muted);
+  font-size: 14px;
+  font-weight: 500;
+  text-align: center;
+}
+
+.pm-status.is-missing {
+  background: var(--pos-bad-tint);
+  border-color: var(--pos-bad-line);
+  color: var(--pos-bad);
+}
+
+.pm-status.is-ok {
+  background: var(--pos-ok-tint);
+  border-color: var(--pos-ok-line);
+  color: var(--pos-ok);
+}
+
+/* Nequi, Daviplata, transferencia */
+
+.pm-info {
+  display: flex;
+  align-items: flex-start;
+  gap: 14px;
+  padding: 16px;
+  border: 1px solid var(--pos-primary-line);
+  border-radius: 14px;
+  background: var(--pos-primary-tint);
+}
+
+.pm-info-icon {
+  flex: none;
+  font-size: 30px;
+  line-height: 1;
+}
+
+.pm-info strong {
+  display: block;
+  margin-bottom: 4px;
+  font-size: 16px;
+}
+
+.pm-info p {
+  font-size: 14px;
+  line-height: 1.45;
+  color: var(--pos-muted);
+}
+
+/* ───────────── Botón que abre la venta rápida ───────────── */
+
+.btn-quick-sale {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 0 18px;
+  border: 0;
+  border-radius: 12px;
+  background: #f5a623;
+  color: #3b2300;
+  font-size: 14px;
+  font-weight: 800;
+  cursor: pointer;
+  box-shadow: 0 6px 14px rgba(245, 166, 35, 0.38);
+  transition: background 0.15s, transform 0.1s, box-shadow 0.15s;
+}
+
+.btn-quick-sale:hover {
+  background: #ee9a0f;
+}
+
+.btn-quick-sale:active {
+  transform: scale(0.98);
+}
+
+/* El formulario ya no vive aquí: ahora es un modal. */
+.quick-sale-inline {
+  display: contents;
+}
+
+/* ───────────── Otros modales por encima del cobro ───────────── */
+
+.client-modal-overlay {
+  z-index: 1200;
+}
+
+/* ───────────── Celular: hoja inferior ───────────── */
+
+@media (max-width: 640px) {
+  .pos-overlay {
+    align-items: flex-end;
+    padding: 0;
+  }
+
+  .pos-sheet,
+  .pm-sheet {
+    max-width: 100%;
+    max-height: 94vh;
+    max-height: 94dvh;
+    border-radius: 22px 22px 0 0;
+    animation: pos-slide 0.26s cubic-bezier(0.2, 0.8, 0.2, 1);
+  }
+
+  .pos-head {
+    padding: 16px;
+  }
+
+  .pos-body {
+    gap: 18px;
+    padding: 16px;
+  }
+
+  .pos-foot {
+    padding: 12px 16px calc(12px + env(safe-area-inset-bottom, 0px));
+  }
+
+  .pm-total {
+    padding: 18px;
+  }
+
+  .qs-chips {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  .pm-methods {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .pm-method {
+    flex-direction: row;
+    justify-content: flex-start;
+    gap: 10px;
+    min-height: 56px;
+    padding: 8px 14px;
+    font-size: 15px;
+  }
+
+  .pm-method-icon {
+    font-size: 24px;
+  }
+
+  .pm-method.is-active::after {
+    position: static;
+    margin-left: auto;
+  }
+
+  .qs-price {
+    font-size: 12px;
+  }
+}
+
+@media (max-width: 768px) {
+  .caja-mobile > .quick-sale-wrapper {
+    display: block;
+    padding: 12px 12px 0;
+  }
+
+  .caja-mobile .btn-quick-sale {
+    width: 100%;
+    min-height: 50px;
+    font-size: 15px;
+  }
+}
+
+@media (max-width: 360px) {
+  .qs-row {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* ───────────── Animaciones ───────────── */
+
+@keyframes pos-fade {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes pos-pop {
+  from {
+    opacity: 0;
+    transform: translateY(12px) scale(0.98);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes pos-slide {
+  from {
+    transform: translateY(100%);
+  }
+  to {
+    transform: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .pos-overlay,
+  .pos-sheet {
+    animation: none;
+  }
+
+  .pos-overlay * {
+    transition: none !important;
+  }
+}
