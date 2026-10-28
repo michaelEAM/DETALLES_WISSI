@@ -743,8 +743,6 @@ export default function CategoryDetail({ categories, products, onAddProduct, onU
 
       </div>
 
-
-
       {/* Paginación de productos */}
       {totalPages > 1 && (
         <div className="pagination">

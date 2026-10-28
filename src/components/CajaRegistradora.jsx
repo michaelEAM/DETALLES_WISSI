@@ -38,6 +38,12 @@ export default function CajaRegistradora({ products = [] }) {
   const [scannerOpen, setScannerOpen] = useState(false);
 
   // ============================================================
+  // PAGINACIÓN
+  // ============================================================
+  const [currentPage, setCurrentPage] = useState(1);
+  const productsPerPage = 30;
+
+  // ============================================================
   // CARRITO
   // ============================================================
   const [cartItems, setCartItems] = useState([]);
@@ -177,6 +183,31 @@ export default function CajaRegistradora({ products = [] }) {
     searchText,
     searchType
   ]);
+
+  // ============================================================
+  // PAGINACIÓN
+  // ============================================================
+
+  // Volver a la página 1 cuando cambia la búsqueda
+  useEffect(() => {
+    setCurrentPage(1);
+  }, [searchText, searchType]);
+
+  const totalPages = Math.max(
+    1,
+    Math.ceil(filteredProducts.length / productsPerPage)
+  );
+
+  // Evita quedar en una página que ya no existe
+  // (por ejemplo, cuando el stock se actualiza después de una venta)
+  const safePage = Math.min(currentPage, totalPages);
+
+  const visibleProducts = useMemo(() => {
+    return filteredProducts.slice(
+      (safePage - 1) * productsPerPage,
+      safePage * productsPerPage
+    );
+  }, [filteredProducts, safePage]);
 
   // ============================================================
   // OBTENER PRECIO
@@ -943,7 +974,10 @@ export default function CajaRegistradora({ products = [] }) {
   if (isMobile) {
     return (
       <CajaRegistradoraMobile
-        filteredProducts={filteredProducts}
+        filteredProducts={visibleProducts}
+        currentPage={safePage}
+        totalPages={totalPages}
+        setCurrentPage={setCurrentPage}
         cartItems={cartItems}
         totalItems={totalItems}
         subtotal={subtotal}
@@ -1175,7 +1209,7 @@ export default function CajaRegistradora({ products = [] }) {
 
             {filteredProducts.length > 0 ? (
 
-              filteredProducts.map(product => {
+              visibleProducts.map(product => {
                 const price =
                   getProductPrice(product);
 
@@ -1245,6 +1279,13 @@ export default function CajaRegistradora({ products = [] }) {
             )}
 
           </div>
+
+          {/* PAGINACIÓN */}
+          <Pagination
+            currentPage={safePage}
+            totalPages={totalPages}
+            onChange={setCurrentPage}
+          />
 
         </section>
 
@@ -1579,6 +1620,47 @@ function ProductImage({ src, alt }) {
       loading="lazy"
       onError={() => setFailed(true)}
     />
+  );
+}
+
+
+// =================================================================
+// ✅ NUEVO: PAGINACIÓN
+// =================================================================
+
+function Pagination({ currentPage, totalPages, onChange }) {
+  if (totalPages <= 1) return null;
+
+  return (
+    <div className="caja-pagination">
+      <button
+        type="button"
+        onClick={() => onChange(currentPage - 1)}
+        disabled={currentPage === 1}
+      >
+        Anterior
+      </button>
+
+      {Array.from({ length: totalPages }, (_, i) => i + 1).map(page => (
+        <button
+          type="button"
+          key={page}
+          className={currentPage === page ? 'active' : ''}
+          aria-current={currentPage === page ? 'page' : undefined}
+          onClick={() => onChange(page)}
+        >
+          {page}
+        </button>
+      ))}
+
+      <button
+        type="button"
+        onClick={() => onChange(currentPage + 1)}
+        disabled={currentPage === totalPages}
+      >
+        Siguiente
+      </button>
+    </div>
   );
 }
 
@@ -2245,6 +2327,9 @@ function PaymentModal({
 
 function CajaRegistradoraMobile({
   filteredProducts,
+  currentPage,
+  totalPages,
+  setCurrentPage,
   cartItems,
   totalItems,
   subtotal,
@@ -2500,6 +2585,13 @@ function CajaRegistradoraMobile({
         )}
 
       </div>
+
+      {/* PAGINACIÓN */}
+      <Pagination
+        currentPage={currentPage}
+        totalPages={totalPages}
+        onChange={setCurrentPage}
+      />
 
       {/* CARRITO FLOTANTE */}
       <button
@@ -4131,4 +4223,3 @@ function ReceiptModal({
     </div>
   );
 }
-

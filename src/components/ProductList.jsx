@@ -154,11 +154,14 @@ const ProductList = memo(function ProductList({ products = [], categories = [] }
     : baseProducts;
 
   // ➕ NUEVO: paginación
-  const totalPages = Math.ceil(filtered.length / productsPerPage);
+  const totalPages = Math.max(1, Math.ceil(filtered.length / productsPerPage));
+
+  // Evita quedar en una página que ya no existe (por ejemplo, si cambia el inventario)
+  const safePage = Math.min(currentPage, totalPages);
 
   const visibleProducts = filtered.slice(
-    (currentPage - 1) * productsPerPage,
-    currentPage * productsPerPage
+    (safePage - 1) * productsPerPage,
+    safePage * productsPerPage
   );
 
   return (
@@ -311,20 +314,23 @@ const ProductList = memo(function ProductList({ products = [], categories = [] }
         }
       </div>
 
-      {/* ➕ NUEVO: Paginación de productos */}
+      {/* ➕ NUEVO: Paginación de productos (la página actual se resalta con la clase "active") */}
       {totalPages > 1 && (
         <div className="pagination">
           <button
-            onClick={() => setCurrentPage(currentPage - 1)}
-            disabled={currentPage === 1}
+            type="button"
+            onClick={() => setCurrentPage(safePage - 1)}
+            disabled={safePage === 1}
           >
             Anterior
           </button>
 
           {Array.from({ length: totalPages }, (_, i) => i + 1).map(page => (
             <button
+              type="button"
               key={page}
-              className={currentPage === page ? 'active' : ''}
+              className={safePage === page ? 'active' : ''}
+              aria-current={safePage === page ? 'page' : undefined}
               onClick={() => setCurrentPage(page)}
             >
               {page}
@@ -332,8 +338,9 @@ const ProductList = memo(function ProductList({ products = [], categories = [] }
           ))}
 
           <button
-            onClick={() => setCurrentPage(currentPage + 1)}
-            disabled={currentPage === totalPages}
+            type="button"
+            onClick={() => setCurrentPage(safePage + 1)}
+            disabled={safePage === totalPages}
           >
             Siguiente
           </button>
