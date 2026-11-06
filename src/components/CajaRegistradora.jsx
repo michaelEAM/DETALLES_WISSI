@@ -12,6 +12,69 @@ import './caja-registradora.css';
 import { QuickSaleModal, PaymentModal } from './CajaModales';
 import QZTrayService from "../services/QZTrayService";
 
+// ============================================================
+// BÚSQUEDA INTELIGENTE
+// Normaliza el texto para facilitar las búsquedas.
+// Características:
+// Ignora mayúsculas y minúsculas.
+// Normaliza la letra ñ para permitir coincidencias con n.
+// Elimina tildes y acentos.
+// Convierte caracteres especiales a espacios.
+//  Reduce múltiples espacios a uno solo.
+//  Permite encontrar coincidencias aunque el usuario
+//   escriba palabras sin tildes o con pequeñas variaciones.
+// ============================================================
+
+const normalizarTexto = (texto = '') =>
+  String(texto)
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase()
+    .replace(/[^a-z0-9\s]/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+
+const distancia = (a, b) => {
+  const dp = Array.from({ length: a.length + 1 }, (_, i) => [i]);
+  for (let j = 1; j <= b.length; j++) dp[0][j] = j;
+  for (let i = 1; i <= a.length; i++) {
+    for (let j = 1; j <= b.length; j++) {
+      dp[i][j] = Math.min(
+        dp[i - 1][j] + 1,
+        dp[i][j - 1] + 1,
+        dp[i - 1][j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1)
+      );
+    }
+  }
+  return dp[a.length][b.length];
+};
+
+const coincide = (consulta, textoProducto) => {
+  const tokens = normalizarTexto(consulta).split(' ').filter(Boolean);
+  if (tokens.length === 0) return true;
+
+  const nombre = normalizarTexto(textoProducto);
+  const compacto = nombre.replace(/ /g, '');
+  const palabras = nombre.split(' ');
+
+  return tokens.every(
+    t =>
+      nombre.includes(t) ||
+      compacto.includes(t) ||
+      (t.length >= 4 && palabras.some(p => distancia(t, p) <= 1))
+  );
+};
+
+// Los que empiezan por lo buscado salen primero
+const puntaje = (consulta, nombreProducto) => {
+  const q = normalizarTexto(consulta);
+  const n = normalizarTexto(nombreProducto);
+  if (n === q) return 0;
+  if (n.startsWith(q)) return 1;
+  if (n.includes(q)) return 2;
+  return 3;
+};
+
 
 export default function CajaRegistradora({ products = [] }) {
   const navigate = useNavigate();
@@ -138,45 +201,39 @@ export default function CajaRegistradora({ products = [] }) {
   // PRODUCTOS FILTRADOS
   // ============================================================
   const filteredProducts = useMemo(() => {
-    const search = searchText
-      .trim()
-      .toLowerCase();
+    const search = searchText.trim();
 
     if (!search) {
       return availableProducts;
     }
 
-    return availableProducts.filter(product => {
-      const name = String(
-        product.name ||
-        product.nombre ||
-        ''
-      ).toLowerCase();
+    // Búsqueda por código: se mantiene EXACTA, como la dejaste
+    if (searchType === 'codigo') {
+      const codigoBuscado = search.toLowerCase();
 
-      const description = String(
-        product.description ||
-        product.descripcion ||
-        ''
-      ).toLowerCase();
+      return availableProducts.filter(product => {
+        const code = String(
+          product.code || product.codigo || ''
+        ).trim().toLowerCase();
 
-      const code = String(
-        product.code ||
-        product.codigo ||
-        ''
-      ).toLowerCase();
+        return code === codigoBuscado;
+      });
+    }
 
-      // ✅ CAMBIO: búsqueda por código EXACTA
-      // (antes: code.includes(search))
-      if (searchType === 'codigo') {
-        return code.trim() === search;
-      }
+    // Búsqueda por producto: inteligente
+    return availableProducts
+      .filter(product => {
+        const nombre = product.name || product.nombre || '';
+        const descripcion = product.description || product.descripcion || '';
+        const codigo = product.code || product.codigo || '';
 
-      return (
-        name.includes(search) ||
-        description.includes(search) ||
-        code.includes(search)
+        return coincide(search, `${nombre} ${descripcion} ${codigo}`);
+      })
+      .sort(
+        (a, b) =>
+          puntaje(search, a.name || a.nombre || '') -
+          puntaje(search, b.name || b.nombre || '')
       );
-    });
   }, [
     availableProducts,
     searchText,
