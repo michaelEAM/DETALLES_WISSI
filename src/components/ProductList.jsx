@@ -5,6 +5,68 @@ import { supabase } from '../supabaseClient'; // ➕ NUEVO (ajusta la ruta a tu 
 import Cart from './Cart';
 import './product-styles.css';
 
+// ============================================================
+// BÚSQUEDA INTELIGENTE
+// Normaliza el texto para facilitar las búsquedas.
+// Características:
+// Ignora mayúsculas y minúsculas.
+// Normaliza la letra ñ para permitir coincidencias con n.
+// Elimina tildes y acentos.
+// Convierte caracteres especiales a espacios.
+//  Reduce múltiples espacios a uno solo.
+//  Permite encontrar coincidencias aunque el usuario
+//   escriba palabras sin tildes o con pequeñas variaciones.
+// ============================================================
+const normalizarTexto = (texto = '') =>
+  String(texto)
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase()
+    .replace(/[^a-z0-9\s]/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+
+const distancia = (a, b) => {
+  const dp = Array.from({ length: a.length + 1 }, (_, i) => [i]);
+  for (let j = 1; j <= b.length; j++) dp[0][j] = j;
+  for (let i = 1; i <= a.length; i++) {
+    for (let j = 1; j <= b.length; j++) {
+      dp[i][j] = Math.min(
+        dp[i - 1][j] + 1,
+        dp[i][j - 1] + 1,
+        dp[i - 1][j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1)
+      );
+    }
+  }
+  return dp[a.length][b.length];
+};
+
+const coincide = (consulta, textoProducto) => {
+  const tokens = normalizarTexto(consulta).split(' ').filter(Boolean);
+  if (tokens.length === 0) return true;
+
+  const nombre = normalizarTexto(textoProducto);
+  const compacto = nombre.replace(/ /g, '');
+  const palabras = nombre.split(' ');
+
+  return tokens.every(
+    t =>
+      nombre.includes(t) ||
+      compacto.includes(t) ||
+      (t.length >= 4 && palabras.some(p => distancia(t, p) <= 1))
+  );
+};
+
+// Los que empiezan por lo buscado salen primero
+const puntaje = (consulta, nombreProducto) => {
+  const q = normalizarTexto(consulta);
+  const n = normalizarTexto(nombreProducto);
+  if (n === q) return 0;
+  if (n.startsWith(q)) return 1;
+  if (n.includes(q)) return 2;
+  return 3;
+};
+
 const ProductList = memo(function ProductList({ products = [], categories = [] }) {
   const [modalSrc, setModalSrc] = useState(null);
   const [query, setQuery] = useState('');
@@ -136,22 +198,34 @@ const ProductList = memo(function ProductList({ products = [], categories = [] }
   }
 
   // ➕ NUEVO: en modo abastecer se ignora la búsqueda
-  const q = modoAbastecer ? '' : (query || '').trim().toLowerCase();
+  const q = modoAbastecer ? '' : (query || '').trim();
 
   // ➕ NUEVO: de dónde salen los productos según el modo
   const baseProducts = modoAbastecer ? abastecer : products;
 
-  // 🔹 Filtro según modo de búsqueda (igual que antes)
-  const filtered = q
-    ? baseProducts.filter(p => {
-      if (queryMode === 'codigo') {
-        return (p.codigo || p.code || '').toLowerCase() === q;
-      } else {
-        const searchableText = `${p.nombre || p.name || ''} ${p.descripcion || p.description || ''} ${p.precio || p.price || ''}`.toLowerCase();
-        return searchableText.includes(q);
-      }
-    })
-    : baseProducts;
+  // 🔹 Filtro según modo de búsqueda
+  const filtered = !q
+    ? baseProducts
+    : queryMode === 'codigo'
+      // Código: se mantiene EXACTO
+      ? baseProducts.filter(p =>
+        String(p.codigo || p.code || '').trim().toLowerCase() === q.toLowerCase()
+      )
+      // Producto: búsqueda inteligente
+      : baseProducts
+        .filter(p => {
+          const nombre = p.nombre || p.name || '';
+          const descripcion = p.descripcion || p.description || '';
+          const codigo = p.codigo || p.code || '';
+          const precio = p.precio || p.price || '';
+
+          return coincide(q, `${nombre} ${descripcion} ${codigo} ${precio}`);
+        })
+        .sort(
+          (a, b) =>
+            puntaje(q, a.nombre || a.name || '') -
+            puntaje(q, b.nombre || b.name || '')
+        );
 
   // ➕ NUEVO: paginación
   const totalPages = Math.max(1, Math.ceil(filtered.length / productsPerPage));

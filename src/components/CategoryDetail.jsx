@@ -5,7 +5,123 @@ import BarcodeScanner from './BarcodeScanner';
 import { compressImage } from '../utils/compressImage';
 import './category-styles.css';
 import { Html5QrcodeScanner } from 'html5-qrcode';
+
+// ============================================================
+// BÚSQUEDA INTELIGENTE
+// Normaliza el texto para facilitar las búsquedas.
+// Características:
+// Ignora mayúsculas y minúsculas.
+// Normaliza la letra ñ para permitir coincidencias con n.
+// Elimina tildes y acentos.
+// Convierte caracteres especiales a espacios.
+//  Reduce múltiples espacios a uno solo.
+//  Permite encontrar coincidencias aunque el usuario
+//   escriba palabras sin tildes o con pequeñas variaciones.
+// ============================================================
+const normalizarTexto = (texto = '') =>
+  String(texto)
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase()
+    .replace(/[^a-z0-9\s]/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+
+const distancia = (a, b) => {
+  const dp = Array.from({ length: a.length + 1 }, (_, i) => [i]);
+  for (let j = 1; j <= b.length; j++) dp[0][j] = j;
+  for (let i = 1; i <= a.length; i++) {
+    for (let j = 1; j <= b.length; j++) {
+      dp[i][j] = Math.min(
+        dp[i - 1][j] + 1,
+        dp[i][j - 1] + 1,
+        dp[i - 1][j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1)
+      );
+    }
+  }
+  return dp[a.length][b.length];
+};
+
+const coincide = (consulta, textoProducto) => {
+  const tokens = normalizarTexto(consulta).split(' ').filter(Boolean);
+  if (tokens.length === 0) return true;
+
+  const nombre = normalizarTexto(textoProducto);
+  const compacto = nombre.replace(/ /g, '');
+  const palabras = nombre.split(' ');
+
+  return tokens.every(
+    t =>
+      nombre.includes(t) ||
+      compacto.includes(t) ||
+      (t.length >= 4 && palabras.some(p => distancia(t, p) <= 1))
+  );
+};
+
+// Los que empiezan por lo buscado salen primero
+const puntaje = (consulta, nombreProducto) => {
+  const q = normalizarTexto(consulta);
+  const n = normalizarTexto(nombreProducto);
+  if (n === q) return 0;
+  if (n.startsWith(q)) return 1;
+  if (n.includes(q)) return 2;
+  return 3;
+};
+
 export default function CategoryDetail({ categories, products, onAddProduct, onUpdateProduct, onDeleteProduct, onDeleteCategory }) {
+
+  // ============================================================
+  // BÚSQUEDA INTELIGENTE
+  // ============================================================
+  const normalizarTexto = (texto = '') =>
+    String(texto)
+      .normalize('NFD')
+      .replace(/[\u0300-\u036f]/g, '')
+      .toLowerCase()
+      .replace(/[^a-z0-9\s]/g, ' ')
+      .replace(/\s+/g, ' ')
+      .trim();
+
+  const distancia = (a, b) => {
+    const dp = Array.from({ length: a.length + 1 }, (_, i) => [i]);
+    for (let j = 1; j <= b.length; j++) dp[0][j] = j;
+    for (let i = 1; i <= a.length; i++) {
+      for (let j = 1; j <= b.length; j++) {
+        dp[i][j] = Math.min(
+          dp[i - 1][j] + 1,
+          dp[i][j - 1] + 1,
+          dp[i - 1][j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1)
+        );
+      }
+    }
+    return dp[a.length][b.length];
+  };
+
+  const coincide = (consulta, textoProducto) => {
+    const tokens = normalizarTexto(consulta).split(' ').filter(Boolean);
+    if (tokens.length === 0) return true;
+
+    const nombre = normalizarTexto(textoProducto);
+    const compacto = nombre.replace(/ /g, '');
+    const palabras = nombre.split(' ');
+
+    return tokens.every(
+      t =>
+        nombre.includes(t) ||
+        compacto.includes(t) ||
+        (t.length >= 4 && palabras.some(p => distancia(t, p) <= 1))
+    );
+  };
+
+  // Los que empiezan por lo buscado salen primero
+  const puntaje = (consulta, nombreProducto) => {
+    const q = normalizarTexto(consulta);
+    const n = normalizarTexto(nombreProducto);
+    if (n === q) return 0;
+    if (n.startsWith(q)) return 1;
+    if (n.includes(q)) return 2;
+    return 3;
+  };
 
   const { id } = useParams();
 
@@ -40,7 +156,7 @@ export default function CategoryDetail({ categories, products, onAddProduct, onU
   // Reiniciar la paginación al cambiar la búsqueda o la categoría
   useEffect(() => {
     setCurrentPage(1);
-  }, [query, id]);
+  }, [query, queryMode, id]);
 
 
 
@@ -438,21 +554,33 @@ export default function CategoryDetail({ categories, products, onAddProduct, onU
 
 
 
-  const q = (query || '').trim().toLowerCase();
+  const q = (query || '').trim();
 
   const categoryProducts = getCategoryProducts(id);
 
-  const filteredProducts = q
+  const filteredProducts = !q
+    ? categoryProducts
+    : queryMode === 'codigo'
+      // Código: EXACTO
+      ? categoryProducts.filter(p =>
+        String(p.code || p.codigo || '').trim().toLowerCase() === q.toLowerCase()
+      )
+      // Producto: búsqueda inteligente
+      : categoryProducts
+        .filter(p => {
+          const nombre = p.name || p.nombre || '';
+          const descripcion = p.description || p.descripcion || '';
+          const codigo = p.code || p.codigo || '';
+          const precio = p.price || p.precio || '';
+          const stock = p.stock || p.cantidad || '';
 
-    ? categoryProducts.filter(p => {
-
-      const searchableText = `${p.name || p.nombre} ${p.description || p.descripcion} ${p.code || p.codigo} ${p.price || p.precio} ${p.stock || p.cantidad}`.toLowerCase();
-
-      return searchableText.includes(q);
-
-    })
-
-    : categoryProducts;
+          return coincide(q, `${nombre} ${descripcion} ${codigo} ${precio} ${stock}`);
+        })
+        .sort(
+          (a, b) =>
+            puntaje(q, a.name || a.nombre || '') -
+            puntaje(q, b.name || b.nombre || '')
+        );
 
 
 
