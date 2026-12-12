@@ -435,14 +435,29 @@ export async function getProductsByCategory(categoryId) {
 }
 
 export async function getProducts() {
-  const { data, error } = await supabase
-    .from('products')
-    .select('id, name, code, description, price, stock, stock_bodega, stock_tienda, category_id, image_url, created_at')
-    .order('created_at', { ascending: false })
-  if (error) throw new Error(`Get products failed: ${error.message}`)
-  
-  console.log('📦 DEBUG getProducts - Primer producto:', data?.[0]);
-  return data
+  const pageSize = 1000;
+  const products = [];
+  let from = 0;
+
+  while (true) {
+    const { data, error } = await supabase
+      .from('products')
+      .select('id, name, code, description, price, stock, stock_bodega, stock_tienda, category_id, image_url, created_at')
+      .order('created_at', { ascending: false })
+      .order('id', { ascending: true })
+      .range(from, from + pageSize - 1);
+
+    if (error) throw new Error(`Get products failed: ${error.message}`);
+
+    const page = data ?? [];
+    products.push(...page);
+
+    if (page.length < pageSize) break;
+    from += pageSize;
+  }
+
+  console.log('📦 Productos cargados:', products.length);
+  return products;
 }
 
 // ============================================
