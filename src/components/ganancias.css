@@ -1,0 +1,119 @@
+.g-app {
+  --g-bg: #0f1412;
+  --g-card: #172019;
+  --g-line: #243329;
+  --g-text: #e8efe9;
+  --g-muted: #9fb0a4;
+  --g-green: #4ade80;
+  --g-red: #f87171;
+  --g-blue: #60a5fa;
+  box-sizing: border-box;
+  max-width: 1360px;
+  margin: 0 auto;
+  padding: 24px;
+  background: var(--g-bg);
+  color: var(--g-text);
+  font-family: Inter, "Segoe UI", Arial, sans-serif;
+  font-size: 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+.g-app *, .g-app *::before, .g-app *::after { box-sizing: border-box; }
+.g-app h1 { margin: 0; font-size: 28px; font-weight: 700; }
+.g-app h2 { margin: 0 0 12px; font-size: 16px; font-weight: 600; }
+.g-app p { margin: 0; }
+
+.g-head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 12px; }
+.g-sub { margin-top: 4px; color: var(--g-muted); }
+
+/* Botones y campos (mínimo 44px de alto para tocar fácil en el celular) */
+.g-btn {
+  min-height: 44px; padding: 0 16px; border-radius: 10px;
+  border: 1px solid #2a3a30; background: var(--g-card); color: var(--g-text);
+  font: 500 14px Inter, "Segoe UI", Arial, sans-serif; cursor: pointer;
+}
+.g-btn:hover { border-color: var(--g-green); }
+.g-btn.is-active { background: var(--g-green); border-color: var(--g-green); color: #08140c; font-weight: 600; }
+.g-app :focus-visible { outline: 2px solid var(--g-blue); outline-offset: 2px; }
+
+.g-filters { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 12px; }
+.g-presets { display: flex; flex-wrap: wrap; gap: 8px; }
+.g-field { display: flex; flex-direction: column; gap: 4px; font-size: 13px; color: var(--g-muted); }
+.g-field input, .g-field select {
+  min-height: 44px; padding: 0 12px; border-radius: 10px;
+  border: 1px solid #2a3a30; background: var(--g-card); color: var(--g-text);
+  font: 400 14px Inter, "Segoe UI", Arial, sans-serif;
+}
+.g-field input[type="number"] { width: 110px; }
+.g-field input[type="search"] { min-width: 200px; }
+
+/* Tarjetas */
+.g-card { background: var(--g-card); border: 1px solid var(--g-line); border-radius: 14px; padding: 20px; min-width: 0; }
+.g-kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 12px; }
+.g-kpi-label { font-size: 13px; color: var(--g-muted); }
+.g-kpi-value { margin-top: 6px; font-size: 26px; font-weight: 700; }
+.g-kpi-delta { margin-top: 6px; font-size: 13px; color: var(--g-muted); }
+.g-up { color: var(--g-green); }
+.g-down { color: var(--g-red); }
+.g-grid-2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(340px, 1fr)); gap: 16px; }
+.g-grid-3 { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 16px; }
+
+/* Gráfico de barras por período */
+.g-legend { display: flex; gap: 16px; margin-bottom: 8px; font-size: 13px; color: var(--g-muted); }
+.g-dot { display: inline-block; width: 10px; height: 10px; border-radius: 3px; margin-right: 6px; }
+.g-chart { display: flex; align-items: flex-end; gap: 6px; overflow-x: auto; padding-bottom: 4px; }
+.g-col { flex: 1 0 28px; display: flex; flex-direction: column; align-items: center; gap: 6px; }
+.g-bars { position: relative; width: 100%; height: 190px; }
+.g-bar { position: absolute; bottom: 0; border-radius: 4px 4px 0 0; }
+.g-bar-ing { left: 0; right: 0; background: #2a3a30; }
+.g-bar-gan { left: 20%; right: 20%; background: var(--g-green); }
+.g-lbl { font-size: 11px; color: var(--g-muted); white-space: nowrap; }
+
+/* Listas con barra (rankings) */
+.g-rank { display: flex; flex-direction: column; gap: 12px; }
+.g-rank-top { display: flex; justify-content: space-between; gap: 8px; margin-bottom: 4px; font-size: 13px; }
+.g-rank-top span:last-child { color: var(--g-muted); white-space: nowrap; }
+.g-track { height: 10px; border-radius: 6px; background: var(--g-bg); }
+.g-fill { height: 10px; border-radius: 6px; background: var(--g-green); }
+.g-fill.is-blue { background: var(--g-blue); }
+.g-fill.is-red { background: var(--g-red); }
+
+/* Balance */
+.g-balance { width: 100%; border-collapse: collapse; }
+.g-balance td { padding: 10px 0; border-top: 1px solid var(--g-line); }
+.g-balance tr:first-child td { border-top: 0; }
+.g-balance td:last-child { text-align: right; font-variant-numeric: tabular-nums; }
+.g-balance .is-total td { font-weight: 700; }
+
+/* Tablas */
+.g-table-wrap { overflow: auto; max-height: 560px; }
+.g-table { width: 100%; min-width: 860px; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+.g-table th {
+  position: sticky; top: 0; background: var(--g-card);
+  padding: 10px 8px; text-align: right; font-size: 13px; font-weight: 500; color: var(--g-muted);
+  white-space: nowrap;
+}
+.g-table th button { all: unset; cursor: pointer; padding: 8px 0; }
+.g-table th button:focus-visible { outline: 2px solid var(--g-blue); }
+.g-table td { padding: 12px 8px; text-align: right; border-top: 1px solid var(--g-line); }
+.g-table th:first-child, .g-table td:first-child,
+.g-table th:nth-child(2), .g-table td:nth-child(2) { text-align: left; }
+.g-table td.is-strong { font-weight: 600; }
+.g-pill { display: inline-block; min-width: 64px; padding: 2px 8px; border-radius: 999px; text-align: center; font-weight: 600; }
+.g-pill.is-good { color: var(--g-green); background: rgba(74, 222, 128, .12); }
+.g-pill.is-ok   { color: var(--g-text);  background: rgba(232, 239, 233, .08); }
+.g-pill.is-bad  { color: var(--g-red);   background: rgba(248, 113, 113, .14); }
+.g-minibar { display: inline-block; width: 70px; height: 6px; margin-left: 8px; border-radius: 4px; background: var(--g-bg); vertical-align: middle; }
+.g-minibar i { display: block; height: 6px; border-radius: 4px; background: var(--g-green); }
+
+/* Avisos */
+.g-msg { padding: 32px; text-align: center; color: var(--g-muted); }
+.g-warn { padding: 12px 16px; border-radius: 10px; background: rgba(248, 113, 113, .12); border: 1px solid rgba(248, 113, 113, .35); }
+.g-warn.is-info { background: rgba(96, 165, 250, .1); border-color: rgba(96, 165, 250, .35); }
+
+@media (max-width: 600px) {
+  .g-app { padding: 16px; }
+  .g-kpi-value { font-size: 22px; }
+  .g-field input[type="search"] { min-width: 0; width: 100%; }
+}

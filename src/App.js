@@ -1,4 +1,4 @@
-import React, { useEffect, useState, useCallback } from 'react';
+import React, { useEffect, useState, useCallback, useRef } from 'react';
 import './App.css';
 import { BrowserRouter as Router, Routes, Route, useNavigate, useLocation } from 'react-router-dom';
 import Home from './components/Home';
@@ -14,6 +14,40 @@ import DataNormalizer from './utils/DataNormalizer';
 import AsistenteIA from './components/AsistenteIA';
 import Reporte from "./components/Reporte";
 import Inventario from './components/Inventario';
+import { supabase } from './supabaseClient';
+import { initGanancias } from './components/ganancias.js';
+import './components/ganancias.css';
+import AccesoGanancias from './components/AccesoGanancias';
+
+function Ganancias() {
+  const ref = useRef(null);
+  const navigate = useNavigate();
+
+  useEffect(() => {
+    if (!ref.current) return;
+    return initGanancias(supabase, ref.current);
+  }, []);
+
+  return (
+    <div style={{ background: '#0f1412', minHeight: '100vh' }}>
+      <div style={{ maxWidth: 1360, margin: '0 auto', padding: '16px 24px 0' }}>
+        <button
+          onClick={() => navigate('/')}
+          style={{
+            minHeight: 44, padding: '0 16px', borderRadius: 10, cursor: 'pointer',
+            border: '1px solid #2a3a30', background: '#172019', color: '#e8efe9',
+            font: '500 14px Inter, Arial, sans-serif',
+          }}
+        >
+          ← Volver al inicio
+        </button>
+      </div>
+      <div ref={ref} />
+    </div>
+  );
+}
+
+
 
 function App() {
   const [products, setProducts] = useState([]);
@@ -39,9 +73,9 @@ function App() {
 
   // Fetch categories and products from Supabase on mount
   const fetchData = useCallback(async (silent = false) => {
-     try {
-    if (!silent) setLoading(true);
-    setError(null);
+    try {
+      if (!silent) setLoading(true);
+      setError(null);
 
       console.log('🔄 Iniciando carga de datos...');
 
@@ -95,9 +129,9 @@ function App() {
   // 🛒 Escuchar evento de compra exitosa para recargar datos
   useEffect(() => {
     function handleCheckoutSuccess() {
-  console.log('✅ Compra exitosa, recargando productos...');
-  fetchData(true);
-}
+      console.log('✅ Compra exitosa, recargando productos...');
+      fetchData(true);
+    }
     window.addEventListener('checkout-success', handleCheckoutSuccess);
     return () => window.removeEventListener('checkout-success', handleCheckoutSuccess);
   }, [fetchData]);
@@ -236,6 +270,10 @@ function App() {
 
               {/*  Reporte */}
               <Route path="/reporte" element={<Reporte />} />
+
+              
+              {/*  Ganancia */}
+              <Route path="/ganancias" element={<Ganancias />} />
 
               {/*  Rutas protegidas - solo para administradores */}
               <Route path="/dashboard" element={
