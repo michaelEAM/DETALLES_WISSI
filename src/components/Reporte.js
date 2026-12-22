@@ -2,6 +2,7 @@ import React, { useEffect, useMemo, useState } from "react";
 import { supabase } from "../supabaseClient";
 import "./Reporte.css";
 import QZTrayService from "../services/QZTrayService";
+import * as XLSX from "xlsx";
 
 // ➕ Calcula los estados de forma independiente (un producto puede tener varios)
 const calcularFlags = (p) => {
@@ -28,21 +29,41 @@ const Reporte = () => {
 
     // Cargar información
     const cargarReporte = async () => {
-        try {
+                try {
             setCargando(true);
             setError("");
 
-            const { data, error } = await supabase
-                .from("inventario_abastecimiento")
-                .select("*")
-                .order("name", { ascending: true });
+            const tamanoBloque = 1000;
+            const todos = [];
+            let desde = 0;
 
-            if (error) {
-                throw error;
+            while (true) {
+                const { data, error } = await supabase
+                    .from("inventario_abastecimiento")
+                    .select("*")
+                    .order("name", { ascending: true })
+                    .order("id", { ascending: true }) // desempate para que los bloques no se repitan ni se salten
+                    .range(desde, desde + tamanoBloque - 1);
+
+                if (error) {
+                    throw error;
+                }
+
+                const bloque = data || [];
+                todos.push(...bloque);
+
+                // Si llegaron menos de 1000, ya no hay más
+                if (bloque.length < tamanoBloque) {
+                    break;
+                }
+
+                desde += tamanoBloque;
             }
 
-            setProductos(data || []);
+            console.log("📦 Reporte cargado:", todos.length);
+            setProductos(todos);
         } catch (err) {
+
             console.error("Error cargando reporte:", err);
             setError("No fue posible cargar el reporte.");
         } finally {
@@ -187,6 +208,48 @@ const Reporte = () => {
         }
     };
 
+        // ➕ Exportar a Excel lo que se ve en el reporte (con filtros aplicados)
+    const exportarExcel = () => {
+        if (productosFiltrados.length === 0) {
+            alert("No hay productos para exportar.");
+            return;
+        }
+
+        const titulos = {
+            TODOS: "General",
+            TRASLADAR: "Trasladar",
+            COMPRAR: "Por comprar",
+            AGOTADO: "Agotados",
+        };
+
+        const filas = productosFiltrados.map((p) => ({
+            Producto: p.description || p.name || "",
+            Código: p.code || "",
+            Tienda: Number(p.stock_tienda ?? 0),
+            Bodega: Number(p.stock_bodega ?? 0),
+            Objetivo: Number(p.stock_objetivo_tienda ?? 0),
+            "A traer": Number(p.cantidad_a_traer ?? 0),
+            Faltante: Number(p.faltante_bodega ?? 0),
+            Estado: textoEstados(p),
+        }));
+
+        const hoja = XLSX.utils.json_to_sheet(filas);
+
+        hoja["!cols"] = [
+            { wch: 45 }, { wch: 16 }, { wch: 10 }, { wch: 10 },
+            { wch: 10 }, { wch: 10 }, { wch: 10 }, { wch: 28 },
+        ];
+
+        const libro = XLSX.utils.book_new();
+        XLSX.utils.book_append_sheet(libro, hoja, "Reporte");
+
+        const fecha = new Date().toISOString().slice(0, 10);
+        XLSX.writeFile(
+            libro,
+            `reporte_abastecimiento_${titulos[tipoFiltro]}_${fecha}.xlsx`
+        );
+    };
+
     // Limpiar filtros
     const limpiarFiltros = () => {
         setBusqueda("");
@@ -234,7 +297,13 @@ const Reporte = () => {
                         <span className={cargando ? "girando" : ""}>↻</span>
                         Actualizar
                     </button>
-
+                    <button
+                        className="btn-actualizar"
+                        onClick={exportarExcel}
+                        disabled={cargando || productosFiltrados.length === 0}
+                    >
+                        📥 Exportar Excel
+                    </button>
                     <button
                         className="btn-imprimir"
                         onClick={imprimirReporte}

@@ -2,6 +2,7 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { supabase } from '../supabaseClient';
 import './Inventario.css';
 import { ajustarInventarioFisico } from '../services/SupabaseService';
+import * as XLSX from 'xlsx';
 
 /* ============================================================
    IMAGEN POR DEFECTO
@@ -221,10 +222,9 @@ function Inventario() {
             alert(
                 '✅ INVENTARIO GUARDADO CORRECTAMENTE\n\n' +
                 `Productos actualizados: ${productosGuardados}\n` +
-                `Ubicación: ${
-                    ubicacion === 'bodega'
-                        ? 'Bodega'
-                        : 'Tienda'
+                `Ubicación: ${ubicacion === 'bodega'
+                    ? 'Bodega'
+                    : 'Tienda'
                 }\n\n` +
                 'Los cambios fueron guardados en Supabase y registrados en movimientos.'
             );
@@ -348,38 +348,50 @@ function Inventario() {
             setError('');
 
 
-            const {
-                data,
-                error
-            } = await supabase
-                .from('products')
-                .select(`
-                    id,
-                    name,
-                    description,
-                    code,
-                    price,
-                    stock,
-                    stock_tienda,
-                    stock_bodega,
-                    image_url
-                `)
-                .order(
-                    'name',
-                    {
-                        ascending: true
-                    }
-                );
+            const tamanoBloque = 1000;
+            const todos = [];
+            let desde = 0;
 
+            while (true) {
+
+                const { data, error } = await supabase
+                    .from('products')
+                    .select(`
+                        id,
+                        name,
+                        description,
+                        code,
+                        price,
+                        stock,
+                        stock_tienda,
+                        stock_bodega,
+                        image_url
+                    `)
+                    .order('name', { ascending: true })
+                    .order('id', { ascending: true }) // desempate: evita repetidos o saltados entre bloques
+                    .range(desde, desde + tamanoBloque - 1);
+
+                if (error) {
+                    throw error;
+                }
+
+                const bloque = data || [];
+                todos.push(...bloque);
+
+                // Si llegaron menos de 1000, ya no hay más
+                if (bloque.length < tamanoBloque) {
+                    break;
+                }
+
+                desde += tamanoBloque;
+            }
 
             if (error) {
                 throw error;
             }
 
 
-            setProductos(
-                data || []
-            );
+           setProductos(todos); 
 
         } catch (err) {
 
@@ -495,7 +507,6 @@ function Inventario() {
 
                 }
 
-
                 /* =================================================
                    STOCK SISTEMA
                 ================================================= */
@@ -516,7 +527,7 @@ function Inventario() {
                     ] !== undefined
                         ? Number(
                             cantidadesFisicas[
-                                producto.id
+                            producto.id
                             ]
                         )
                         : null;
@@ -654,10 +665,10 @@ function Inventario() {
 
         if (
             cantidadesFisicas[
-                producto.id
+            producto.id
             ] === undefined ||
             cantidadesFisicas[
-                producto.id
+            producto.id
             ] === ''
         ) {
 
@@ -669,7 +680,7 @@ function Inventario() {
         const cantidadFisica =
             Number(
                 cantidadesFisicas[
-                    producto.id
+                producto.id
                 ]
             );
 
@@ -700,10 +711,10 @@ function Inventario() {
 
                 if (
                     cantidadesFisicas[
-                        producto.id
+                    producto.id
                     ] === undefined ||
                     cantidadesFisicas[
-                        producto.id
+                    producto.id
                     ] === ''
                 ) {
 
@@ -787,6 +798,53 @@ function Inventario() {
     /* ============================================================
        LIMPIAR CONTEO
     ============================================================ */
+
+    /* ============================================================
+   DESCARGAR INVENTARIO EN EXCEL
+============================================================ */
+
+    const descargarExcel = () => {
+
+        const nombreUbicacion =
+            ubicacion === 'bodega' ? 'Bodega' : 'Tienda';
+
+        const filas = productos.map((p) => {
+
+            const stockSistema = obtenerStockSistema(p);
+
+            const valorFisico = cantidadesFisicas[p.id];
+            const contado =
+                valorFisico !== undefined && valorFisico !== '';
+
+            const fisico = contado ? Number(valorFisico) : '';
+
+            return {
+                'Código': p.code || '',
+                'Nombre': p.name || '',
+                'Descripción': p.description || '',
+                'Precio': Number(p.price || 0),
+                'Stock bodega': Number(p.stock_bodega || 0),
+                'Stock tienda': Number(p.stock_tienda || 0),
+                'Stock total': Number(p.stock || 0),
+                [`Conteo físico (${nombreUbicacion})`]: fisico,
+                'Diferencia': contado ? fisico - stockSistema : ''
+            };
+        });
+
+        const hoja = XLSX.utils.json_to_sheet(filas);
+
+        hoja['!cols'] = [
+            { wch: 16 }, { wch: 35 }, { wch: 40 }, { wch: 12 },
+            { wch: 14 }, { wch: 14 }, { wch: 12 }, { wch: 22 }, { wch: 12 }
+        ];
+
+        const libro = XLSX.utils.book_new();
+        XLSX.utils.book_append_sheet(libro, hoja, 'Inventario');
+
+        const fecha = new Date().toISOString().slice(0, 10);
+        XLSX.writeFile(libro, `inventario_${nombreUbicacion}_${fecha}.xlsx`);
+
+    };
 
     const limpiarConteo = () => {
 
@@ -1266,6 +1324,12 @@ function Inventario() {
                         🔴 Sin stock
                     </button>
 
+<button
+                                            className="button-secondary"
+                                            onClick={descargarExcel}
+                                        >
+                                            📥 Descargar Excel
+                                        </button>
 
                 </div>
 
@@ -1367,10 +1431,10 @@ function Inventario() {
 
                                 const revisado =
                                     cantidadesFisicas[
-                                        producto.id
+                                    producto.id
                                     ] !== undefined &&
                                     cantidadesFisicas[
-                                        producto.id
+                                    producto.id
                                     ] !== '';
 
 
@@ -1475,7 +1539,7 @@ function Inventario() {
                                                     step="1"
                                                     value={
                                                         cantidadesFisicas[
-                                                            producto.id
+                                                        producto.id
                                                         ] ?? ''
                                                     }
                                                     onChange={(e) =>
@@ -1570,7 +1634,8 @@ function Inventario() {
                                         </td>
 
 
-                                    </tr>
+                                         </tr>
+
 
                                 );
 

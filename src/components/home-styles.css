@@ -11,6 +11,10 @@
   color: white;
 }
 
+.home-btn-ganancias {
+  background: linear-gradient(135deg, #16a34a, #4ade80);
+  color: #08140c;
+}
 
 .home-card {
   background: #fff;
