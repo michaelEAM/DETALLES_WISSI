@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { supabase } from '../supabaseClient';
 import './Inventario.css';
+import './inventario-filters.css'; // ➕ NUEVO: estilos de filtros (archivo aparte, no toca Inventario.css)
 import { ajustarInventarioFisico } from '../services/SupabaseService';
 import * as XLSX from 'xlsx';
 
@@ -30,6 +31,76 @@ const IMAGEN_DEFAULT =
 
 const CLAVE_INVENTARIO = 'WISSI2026';
 
+/* ============================================================
+   ➕ NUEVO: constantes y ayudas de filtros
+============================================================ */
+
+const PRODUCTOS_POR_PAGINA = 50;
+
+const ORDENES = [
+    ['nombre', 'Nombre (orden original)'],
+    ['precio_asc', 'Precio: menor a mayor'],
+    ['precio_desc', 'Precio: mayor a menor'],
+    ['stock_asc', 'Stock sistema: menor a mayor'],
+    ['stock_desc', 'Stock sistema: mayor a menor'],
+    ['dif_falt', 'Diferencia: faltantes primero'],
+    ['dif_sobr', 'Diferencia: sobrantes primero']
+];
+
+const EXISTENCIAS = [
+    ['todas', 'Todas'],
+    ['pocas', 'Pocas existencias'],
+    ['con', 'Con stock']
+];
+
+const OPERADORES = [
+    ['', 'Sin filtro'],
+    ['eq', 'Igual a'],
+    ['gt', 'Mayor que'],
+    ['lt', 'Menor que']
+];
+
+const FILTROS_INICIALES = {
+    categoria: '',
+    precioMin: '',
+    precioMax: '',
+    existencias: 'todas',
+    umbral: 5,
+    cantOp: '',
+    cantVal: '',
+    orden: 'nombre',
+    mostrarSinStock: false
+};
+
+/* Ignora mayúsculas, tildes y signos: "lapiz" encuentra "Lápiz" */
+const normalizarTexto = (texto = '') =>
+    String(texto)
+        .normalize('NFD')
+        .replace(/[\u0300-\u036f]/g, '')
+        .toLowerCase()
+        .replace(/[^a-z0-9\s]/g, ' ')
+        .replace(/\s+/g, ' ')
+        .trim();
+
+/* Páginas con "…" para que no haya cientos de botones */
+function paginasVisibles(actual, total) {
+    if (total <= 7) {
+        return Array.from({ length: total }, (_, i) => i + 1);
+    }
+    const set = new Set([1, total, actual - 1, actual, actual + 1]);
+    const nums = [...set]
+        .filter((n) => n >= 1 && n <= total)
+        .sort((a, b) => a - b);
+    const res = [];
+    nums.forEach((n, i) => {
+        if (i > 0 && n - nums[i - 1] > 1) {
+            res.push('…');
+        }
+        res.push(n);
+    });
+    return res;
+}
+
 function Inventario() {
 
     const [productos, setProductos] = useState([]);
@@ -42,6 +113,15 @@ function Inventario() {
     const [error, setError] = useState('');
 
     const [filtroEstado, setFiltroEstado] = useState('todos');
+
+    /* ➕ NUEVO: filtros adicionales */
+    const [categorias, setCategorias] = useState([]);
+    const [filtros, setFiltros] = useState(FILTROS_INICIALES);
+    const [filtrosAbiertos, setFiltrosAbiertos] = useState(false);
+    const [paginaActual, setPaginaActual] = useState(1);
+
+    const setF = (cambios) =>
+        setFiltros((f) => ({ ...f, ...cambios }));
 
 
     /* ============================================================
@@ -340,6 +420,49 @@ function Inventario() {
     }, []);
 
 
+    /* ➕ NUEVO: cargar categorías (una sola vez; si falla, el inventario sigue funcionando) */
+
+    useEffect(() => {
+
+        let cancelado = false;
+
+        async function cargarCategorias() {
+
+            try {
+
+                const { data, error } = await supabase
+                    .from('categories')
+                    .select('id, name')
+                    .order('name', { ascending: true });
+
+                if (error) {
+                    throw error;
+                }
+
+                if (!cancelado) {
+                    setCategorias(data || []);
+                }
+
+            } catch (err) {
+
+                console.warn(
+                    '⚠️ No se pudieron cargar las categorías:',
+                    err
+                );
+
+            }
+
+        }
+
+        cargarCategorias();
+
+        return () => {
+            cancelado = true;
+        };
+
+    }, []);
+
+
     const cargarProductos = async () => {
 
         try {
@@ -365,7 +488,8 @@ function Inventario() {
                         stock,
                         stock_tienda,
                         stock_bodega,
-                        image_url
+                        image_url,
+                        category_id
                     `)
                     .order('name', { ascending: true })
                     .order('id', { ascending: true }) // desempate: evita repetidos o saltados entre bloques
@@ -386,12 +510,7 @@ function Inventario() {
                 desde += tamanoBloque;
             }
 
-            if (error) {
-                throw error;
-            }
-
-
-           setProductos(todos); 
+            setProductos(todos);
 
         } catch (err) {
 
@@ -435,176 +554,285 @@ function Inventario() {
 
 
     /* ============================================================
-       BÚSQUEDA Y FILTRO
+       ➕ NUEVO: BÚSQUEDA Y FILTROS
     ============================================================ */
+
+    /* Texto normalizado una sola vez por producto */
+    const indice = useMemo(
+        () =>
+            productos.map((p) => {
+                const texto = normalizarTexto(
+                    `${p.name || ''} ${p.description || ''} ${p.code || ''}`
+                );
+                return {
+                    p,
+                    texto,
+                    compacto: texto.replace(/ /g, '')
+                };
+            }),
+        [productos]
+    );
+
+    const nombreCategoriaDe = useMemo(() => {
+        const m = new Map(
+            categorias.map((c) => [String(c.id), c.name])
+        );
+        return (producto) =>
+            m.get(String(producto.category_id ?? '')) || '';
+    }, [categorias]);
+
+    const conteoCategorias = useMemo(() => {
+        const m = new Map();
+        productos.forEach((p) => {
+            const k = String(p.category_id ?? '');
+            m.set(k, (m.get(k) || 0) + 1);
+        });
+        return m;
+    }, [productos]);
 
     const productosFiltrados = useMemo(() => {
 
-        const texto =
-            busqueda
-                .trim()
-                .toLowerCase();
+        const tokens =
+            normalizarTexto(busqueda)
+                .split(' ')
+                .filter(Boolean);
 
+        const min = filtros.precioMin === '' ? null : Number(filtros.precioMin);
+        const max = filtros.precioMax === '' ? null : Number(filtros.precioMax);
+        const limite = Number(filtros.umbral) || 0;
+        const cant = filtros.cantVal === '' ? null : Number(filtros.cantVal);
 
-        return productos.filter(
-            (producto) => {
+        const fisicoDe = (producto) => {
+            const crudo = cantidadesFisicas[producto.id];
+            return crudo !== undefined && crudo !== ''
+                ? Number(crudo)
+                : null;
+        };
 
-                const nombre =
-                    String(
-                        producto.name || ''
-                    ).toLowerCase();
+        const resultado = indice.filter(({ p, texto, compacto }) => {
 
-                const descripcion =
-                    String(
-                        producto.description || ''
-                    ).toLowerCase();
+            /* BÚSQUEDA (varias palabras, sin tildes) */
 
-                const codigo =
-                    String(
-                        producto.code || ''
-                    ).toLowerCase();
-
-
-                /* =================================================
-                   BÚSQUEDA
-                ================================================= */
-
-                const coincideBusqueda =
-                    !texto ||
-                    nombre.includes(texto) ||
-                    descripcion.includes(texto) ||
-                    codigo.includes(texto);
-
-
-                /* =================================================
-                   UBICACIÓN
-                ================================================= */
-
-                let coincideUbicacion =
-                    true;
-
-
-                if (
-                    ubicacion === 'tienda'
-                ) {
-
-                    coincideUbicacion =
-                        Number(
-                            producto.stock_tienda || 0
-                        ) > 0;
-
-                }
-
-
-                if (
-                    ubicacion === 'bodega'
-                ) {
-
-                    coincideUbicacion =
-                        Number(
-                            producto.stock_bodega || 0
-                        ) > 0;
-
-                }
-
-                /* =================================================
-                   STOCK SISTEMA
-                ================================================= */
-
-                const stockSistema =
-                    obtenerStockSistema(
-                        producto
-                    );
-
-
-                /* =================================================
-                   CANTIDAD FÍSICA
-                ================================================= */
-
-                const cantidadFisica =
-                    cantidadesFisicas[
-                        producto.id
-                    ] !== undefined
-                        ? Number(
-                            cantidadesFisicas[
-                            producto.id
-                            ]
-                        )
-                        : null;
-
-
-                /* =================================================
-                   FILTRO ESTADO
-                ================================================= */
-
-                let coincideEstado =
-                    true;
-
-
-                if (
-                    filtroEstado ===
-                    'sin-stock'
-                ) {
-
-                    coincideEstado =
-                        stockSistema === 0;
-
-                }
-
-
-                if (
-                    filtroEstado ===
-                    'revisados'
-                ) {
-
-                    coincideEstado =
-                        cantidadFisica !== null;
-
-                }
-
-
-                if (
-                    filtroEstado ===
-                    'diferencias'
-                ) {
-
-                    coincideEstado =
-                        cantidadFisica !== null &&
-                        cantidadFisica !==
-                        stockSistema;
-
-                }
-
-
-                if (
-                    filtroEstado ===
-                    'correctos'
-                ) {
-
-                    coincideEstado =
-                        cantidadFisica !== null &&
-                        cantidadFisica ===
-                        stockSistema;
-
-                }
-
-
-                return (
-                    coincideBusqueda &&
-                    coincideUbicacion &&
-                    coincideEstado
-                );
-
+            if (
+                tokens.length > 0 &&
+                !tokens.every(
+                    (t) => texto.includes(t) || compacto.includes(t)
+                )
+            ) {
+                return false;
             }
-        );
+
+            const stockSistema = obtenerStockSistema(p);
+
+            /* UBICACIÓN: por defecto solo productos con stock en esa ubicación.
+               Con "Mostrar sin stock" o el botón "Sin stock" también aparecen los de 0 */
+
+            if (
+                stockSistema <= 0 &&
+                !filtros.mostrarSinStock &&
+                filtroEstado !== 'sin-stock'
+            ) {
+                return false;
+            }
+
+            /* ESTADO (los botones de siempre) */
+
+            const fisico = fisicoDe(p);
+
+            if (filtroEstado === 'sin-stock' && stockSistema !== 0) return false;
+            if (filtroEstado === 'revisados' && fisico === null) return false;
+            if (filtroEstado === 'diferencias' && !(fisico !== null && fisico !== stockSistema)) return false;
+            if (filtroEstado === 'correctos' && !(fisico !== null && fisico === stockSistema)) return false;
+
+            /* CATEGORÍA */
+
+            if (
+                filtros.categoria &&
+                String(p.category_id ?? '') !== filtros.categoria
+            ) {
+                return false;
+            }
+
+            /* PRECIO */
+
+            const precio = Number(p.price || 0);
+            if (min !== null && precio < min) return false;
+            if (max !== null && precio > max) return false;
+
+            /* EXISTENCIAS DEL SISTEMA */
+
+            if (filtros.existencias === 'pocas' && !(stockSistema > 0 && stockSistema <= limite)) return false;
+            if (filtros.existencias === 'con' && stockSistema <= 0) return false;
+
+            if (filtros.cantOp && cant !== null) {
+                if (filtros.cantOp === 'eq' && stockSistema !== cant) return false;
+                if (filtros.cantOp === 'gt' && !(stockSistema > cant)) return false;
+                if (filtros.cantOp === 'lt' && !(stockSistema < cant)) return false;
+            }
+
+            return true;
+
+        });
+
+        /* ORDEN */
+
+        const porNombre = (a, b) =>
+            String(a.p.name || '').localeCompare(String(b.p.name || ''), 'es');
+
+        const diferenciaDe = (item) => {
+            const f = fisicoDe(item.p);
+            return f === null ? null : f - obtenerStockSistema(item.p);
+        };
+
+        switch (filtros.orden) {
+
+            case 'precio_asc':
+                resultado.sort((a, b) => Number(a.p.price || 0) - Number(b.p.price || 0) || porNombre(a, b));
+                break;
+
+            case 'precio_desc':
+                resultado.sort((a, b) => Number(b.p.price || 0) - Number(a.p.price || 0) || porNombre(a, b));
+                break;
+
+            case 'stock_asc':
+                resultado.sort((a, b) => obtenerStockSistema(a.p) - obtenerStockSistema(b.p) || porNombre(a, b));
+                break;
+
+            case 'stock_desc':
+                resultado.sort((a, b) => obtenerStockSistema(b.p) - obtenerStockSistema(a.p) || porNombre(a, b));
+                break;
+
+            case 'dif_falt':
+                /* los no contados quedan al final */
+                resultado.sort((a, b) => {
+                    const da = diferenciaDe(a);
+                    const db = diferenciaDe(b);
+                    return (da === null ? Infinity : da) - (db === null ? Infinity : db) || porNombre(a, b);
+                });
+                break;
+
+            case 'dif_sobr':
+                resultado.sort((a, b) => {
+                    const da = diferenciaDe(a);
+                    const db = diferenciaDe(b);
+                    return (db === null ? -Infinity : db) - (da === null ? -Infinity : da) || porNombre(a, b);
+                });
+                break;
+
+            default:
+                /* "nombre": se respeta el orden original (ya viene ordenado por nombre) */
+                break;
+
+        }
+
+        return resultado.map((i) => i.p);
 
     }, [
-        productos,
+        indice,
         busqueda,
         ubicacion,
         cantidadesFisicas,
-        filtroEstado
+        filtroEstado,
+        filtros
     ]);
+
+    /* Volver a la página 1 cuando cambia la búsqueda, ubicación o filtros */
+
+    useEffect(() => {
+        setPaginaActual(1);
+    }, [busqueda, ubicacion, filtroEstado, filtros]);
+
+    /* Chips de filtros activos */
+
+    const chips = [];
+
+    if (busqueda.trim()) chips.push({ id: 'busqueda', label: `Búsqueda: "${busqueda.trim()}"` });
+
+    if (filtroEstado !== 'todos') {
+        const nombres = {
+            revisados: 'Revisados',
+            correctos: 'Correctos',
+            diferencias: 'Diferencias',
+            'sin-stock': 'Sin stock'
+        };
+        chips.push({ id: 'estado', label: `Estado: ${nombres[filtroEstado]}` });
+    }
+
+    if (filtros.categoria) {
+        chips.push({
+            id: 'categoria',
+            label: `Categoría: ${categorias.find((c) => String(c.id) === filtros.categoria)?.name || filtros.categoria}`
+        });
+    }
+
+    if (filtros.precioMin !== '' || filtros.precioMax !== '') {
+        chips.push({
+            id: 'precio',
+            label: `Precio: ${filtros.precioMin !== '' ? '$' + filtros.precioMin : 'sin mínimo'} – ${filtros.precioMax !== '' ? '$' + filtros.precioMax : 'sin máximo'}`
+        });
+    }
+
+    if (filtros.existencias !== 'todas') {
+        chips.push({
+            id: 'existencias',
+            label: filtros.existencias === 'pocas'
+                ? `Pocas existencias (1 a ${filtros.umbral})`
+                : 'Con stock'
+        });
+    }
+
+    if (filtros.cantOp && filtros.cantVal !== '') {
+        chips.push({
+            id: 'cant',
+            label: `Stock sistema ${filtros.cantOp === 'eq' ? '=' : filtros.cantOp === 'gt' ? '>' : '<'} ${filtros.cantVal}`
+        });
+    }
+
+    if (filtros.mostrarSinStock) chips.push({ id: 'sinstock', label: 'Incluye stock 0' });
+
+    if (filtros.orden !== 'nombre') {
+        chips.push({ id: 'orden', label: `Orden: ${ORDENES.find((o) => o[0] === filtros.orden)[1]}` });
+    }
+
+    const quitarChip = (id) => {
+        if (id === 'busqueda') setBusqueda('');
+        if (id === 'estado') setFiltroEstado('todos');
+        if (id === 'categoria') setF({ categoria: '' });
+        if (id === 'precio') setF({ precioMin: '', precioMax: '' });
+        if (id === 'existencias') setF({ existencias: 'todas' });
+        if (id === 'cant') setF({ cantOp: '', cantVal: '' });
+        if (id === 'sinstock') setF({ mostrarSinStock: false });
+        if (id === 'orden') setF({ orden: 'nombre' });
+    };
+
+    const limpiarFiltros = () => {
+        setBusqueda('');
+        setFiltroEstado('todos');
+        setFiltros(FILTROS_INICIALES);
+    };
+
+    const rangoInvalido =
+        filtros.precioMin !== '' &&
+        filtros.precioMax !== '' &&
+        Number(filtros.precioMin) > Number(filtros.precioMax);
+
+    const filtrosActivos = chips.filter(
+        (c) => c.id !== 'busqueda' && c.id !== 'estado'
+    ).length;
+
+    /* Paginación de la tabla */
+
+    const totalPaginas = Math.max(
+        1,
+        Math.ceil(productosFiltrados.length / PRODUCTOS_POR_PAGINA)
+    );
+
+    const paginaSegura = Math.min(paginaActual, totalPaginas);
+
+    const productosVisibles = productosFiltrados.slice(
+        (paginaSegura - 1) * PRODUCTOS_POR_PAGINA,
+        paginaSegura * PRODUCTOS_POR_PAGINA
+    );
 
 
     /* ============================================================
@@ -796,12 +1024,8 @@ function Inventario() {
 
 
     /* ============================================================
-       LIMPIAR CONTEO
+       DESCARGAR INVENTARIO EN EXCEL
     ============================================================ */
-
-    /* ============================================================
-   DESCARGAR INVENTARIO EN EXCEL
-============================================================ */
 
     const descargarExcel = () => {
 
@@ -845,6 +1069,10 @@ function Inventario() {
         XLSX.writeFile(libro, `inventario_${nombreUbicacion}_${fecha}.xlsx`);
 
     };
+
+    /* ============================================================
+       LIMPIAR CONTEO
+    ============================================================ */
 
     const limpiarConteo = () => {
 
@@ -1222,7 +1450,7 @@ function Inventario() {
                                 e.target.value
                             )
                         }
-                        placeholder="Buscar por nombre o código..."
+                        placeholder="Buscar por nombre, descripción o código..."
                     />
 
 
@@ -1324,12 +1552,149 @@ function Inventario() {
                         🔴 Sin stock
                     </button>
 
-<button
-                                            className="button-secondary"
-                                            onClick={descargarExcel}
-                                        >
-                                            📥 Descargar Excel
-                                        </button>
+                    <button
+                        className="button-secondary"
+                        onClick={descargarExcel}
+                    >
+                        📥 Descargar Excel
+                    </button>
+
+                </div>
+
+            </div>
+
+
+            {/* ======================================================
+                ➕ NUEVO: FILTROS AVANZADOS
+            ====================================================== */}
+
+            <div className="iv-filters">
+
+                <button
+                    type="button"
+                    className="iv-toggle"
+                    aria-expanded={filtrosAbiertos}
+                    aria-controls="iv-panel"
+                    onClick={() => setFiltrosAbiertos((v) => !v)}
+                >
+                    ⚙️ Filtros y orden
+                    {filtrosActivos > 0 && (
+                        <span className="iv-badge">{filtrosActivos}</span>
+                    )}
+                </button>
+
+                <div
+                    id="iv-panel"
+                    className={`iv-panel ${filtrosAbiertos ? 'is-open' : ''}`}
+                >
+
+                    <label className="iv-field">
+                        <span>Categoría</span>
+                        <select
+                            value={filtros.categoria}
+                            onChange={(e) => setF({ categoria: e.target.value })}
+                        >
+                            <option value="">Todas las categorías</option>
+                            {categorias.map((c) => (
+                                <option key={c.id} value={String(c.id)}>
+                                    {c.name} ({conteoCategorias.get(String(c.id)) || 0})
+                                </option>
+                            ))}
+                        </select>
+                    </label>
+
+                    <label className="iv-field">
+                        <span>Ordenar por</span>
+                        <select
+                            value={filtros.orden}
+                            onChange={(e) => setF({ orden: e.target.value })}
+                        >
+                            {ORDENES.map(([v, label]) => (
+                                <option key={v} value={v}>{label}</option>
+                            ))}
+                        </select>
+                    </label>
+
+                    <div className="iv-field">
+                        <span>Precio (rango)</span>
+                        <div className="iv-range">
+                            <input
+                                type="number" min="0" inputMode="numeric"
+                                placeholder="Mínimo" aria-label="Precio mínimo"
+                                value={filtros.precioMin}
+                                onChange={(e) => setF({ precioMin: e.target.value })}
+                            />
+                            <i aria-hidden="true">–</i>
+                            <input
+                                type="number" min="0" inputMode="numeric"
+                                placeholder="Máximo" aria-label="Precio máximo"
+                                value={filtros.precioMax}
+                                onChange={(e) => setF({ precioMax: e.target.value })}
+                            />
+                        </div>
+                        {rangoInvalido && (
+                            <small className="iv-warn">El mínimo es mayor que el máximo.</small>
+                        )}
+                    </div>
+
+                    <div className="iv-field iv-field-wide">
+                        <span>Existencias del sistema ({ubicacion === 'bodega' ? 'bodega' : 'tienda'})</span>
+                        <div className="iv-seg" role="group" aria-label="Existencias del sistema">
+                            {EXISTENCIAS.map(([v, label]) => (
+                                <button
+                                    key={v}
+                                    type="button"
+                                    className={filtros.existencias === v ? 'is-active' : ''}
+                                    aria-pressed={filtros.existencias === v}
+                                    onClick={() => setF({ existencias: v })}
+                                >
+                                    {label}
+                                </button>
+                            ))}
+                        </div>
+                        {filtros.existencias === 'pocas' && (
+                            <label className="iv-inline">
+                                Se consideran pocas de 1 hasta
+                                <input
+                                    type="number" min="1" inputMode="numeric"
+                                    value={filtros.umbral}
+                                    onChange={(e) => setF({ umbral: e.target.value })}
+                                />
+                                unidades
+                            </label>
+                        )}
+                    </div>
+
+                    <div className="iv-field">
+                        <span>Cantidad específica</span>
+                        <div className="iv-range">
+                            <select
+                                aria-label="Condición de cantidad"
+                                value={filtros.cantOp}
+                                onChange={(e) => setF({ cantOp: e.target.value })}
+                            >
+                                {OPERADORES.map(([v, label]) => (
+                                    <option key={v} value={v}>{label}</option>
+                                ))}
+                            </select>
+                            <input
+                                type="number" min="0" inputMode="numeric"
+                                placeholder="Cantidad" aria-label="Cantidad"
+                                value={filtros.cantVal}
+                                disabled={!filtros.cantOp}
+                                onChange={(e) => setF({ cantVal: e.target.value })}
+                            />
+                        </div>
+                    </div>
+
+                    <label className="iv-check">
+                        <input
+                            type="checkbox"
+                            checked={filtros.mostrarSinStock}
+                            onChange={(e) => setF({ mostrarSinStock: e.target.checked })}
+                        />
+                        Mostrar también productos con stock 0 en el sistema
+                    </label>
 
                 </div>
 
@@ -1342,7 +1707,7 @@ function Inventario() {
 
             <div className="inventario-info">
 
-                <span>
+                <span aria-live="polite">
 
                     Mostrando{' '}
 
@@ -1353,6 +1718,10 @@ function Inventario() {
                     </strong>{' '}
 
                     productos
+
+                    {totalPaginas > 1 && (
+                        <> · página {paginaSegura} de {totalPaginas}</>
+                    )}
 
                 </span>
 
@@ -1372,6 +1741,35 @@ function Inventario() {
                 )}
 
             </div>
+
+            {chips.length > 0 && (
+
+                <div className="iv-chips" aria-label="Filtros activos">
+
+                    {chips.map((c) => (
+                        <span key={c.id} className="iv-chip">
+                            {c.label}
+                            <button
+                                type="button"
+                                onClick={() => quitarChip(c.id)}
+                                aria-label={`Quitar filtro: ${c.label}`}
+                            >
+                                ×
+                            </button>
+                        </span>
+                    ))}
+
+                    <button
+                        type="button"
+                        className="iv-clear"
+                        onClick={limpiarFiltros}
+                    >
+                        Limpiar todo
+                    </button>
+
+                </div>
+
+            )}
 
 
             {/* ======================================================
@@ -1414,7 +1812,7 @@ function Inventario() {
                     <tbody>
 
 
-                        {productosFiltrados.map(
+                        {productosVisibles.map(
                             (producto) => {
 
                                 const stockSistema =
@@ -1436,6 +1834,9 @@ function Inventario() {
                                     cantidadesFisicas[
                                     producto.id
                                     ] !== '';
+
+                                const nombreCategoria =
+                                    nombreCategoriaDe(producto);
 
 
                                 return (
@@ -1466,6 +1867,7 @@ function Inventario() {
                                                             producto.name ||
                                                             'Producto'
                                                         }
+                                                        loading="lazy"
                                                         onError={
                                                             manejarErrorImagen
                                                         }
@@ -1495,6 +1897,10 @@ function Inventario() {
                                                             producto.code ||
                                                             'Sin código'
                                                         }
+
+                                                        {nombreCategoria && (
+                                                            <> · {nombreCategoria}</>
+                                                        )}
 
                                                     </span>
 
@@ -1634,7 +2040,7 @@ function Inventario() {
                                         </td>
 
 
-                                         </tr>
+                                    </tr>
 
 
                                 );
@@ -1665,19 +2071,11 @@ function Inventario() {
                         </h3>
 
                         <p>
-                            Intenta buscar con otro nombre o código.
+                            Intenta buscar con otro nombre o código, o quita algún filtro.
                         </p>
 
                         <button
-                            onClick={() => {
-
-                                setBusqueda('');
-
-                                setFiltroEstado(
-                                    'todos'
-                                );
-
-                            }}
+                            onClick={limpiarFiltros}
                         >
                             Mostrar todos
                         </button>
@@ -1688,6 +2086,51 @@ function Inventario() {
 
 
             </div>
+
+
+            {/* ======================================================
+                ➕ NUEVO: PAGINACIÓN
+            ====================================================== */}
+
+            {totalPaginas > 1 && (
+
+                <div className="iv-pagination">
+
+                    <button
+                        type="button"
+                        onClick={() => setPaginaActual(paginaSegura - 1)}
+                        disabled={paginaSegura === 1}
+                    >
+                        Anterior
+                    </button>
+
+                    {paginasVisibles(paginaSegura, totalPaginas).map((pagina, i) =>
+                        pagina === '…' ? (
+                            <span key={`gap-${i}`} className="iv-gap" aria-hidden="true">…</span>
+                        ) : (
+                            <button
+                                type="button"
+                                key={pagina}
+                                className={paginaSegura === pagina ? 'active' : ''}
+                                aria-current={paginaSegura === pagina ? 'page' : undefined}
+                                onClick={() => setPaginaActual(pagina)}
+                            >
+                                {pagina}
+                            </button>
+                        )
+                    )}
+
+                    <button
+                        type="button"
+                        onClick={() => setPaginaActual(paginaSegura + 1)}
+                        disabled={paginaSegura === totalPaginas}
+                    >
+                        Siguiente
+                    </button>
+
+                </div>
+
+            )}
 
 
             {/* ======================================================

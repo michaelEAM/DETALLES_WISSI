@@ -1,0 +1,123 @@
+
+/* inventario-filters.css — filtros y orden del Inventario.
+   Todo usa el prefijo .iv- para no chocar con Inventario.css.
+   Para cambiar los colores, edita las variables de abajo. */
+.iv-filters {
+  --iv-bg: #ffffff;
+  --iv-border: #d9dee7;
+  --iv-text: #1f2937;
+  --iv-muted: #5b6678;
+  --iv-primary: #2563eb;
+  --iv-primary-soft: #e8f0fe;
+  --iv-warn: #b45309;
+  --iv-danger: #b91c1c;
+  margin-top: 12px;
+}
+.iv-filters *, .iv-chips * { box-sizing: border-box; }
+
+.iv-toggle {
+  display: none;               /* solo se ve en celular */
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  min-height: 44px;
+  padding: 0 14px;
+  border: 1px solid var(--iv-border);
+  border-radius: 10px;
+  background: var(--iv-bg);
+  color: var(--iv-text);
+  font: 600 14px/1 inherit;
+  cursor: pointer;
+}
+.iv-badge {
+  min-width: 22px; height: 22px; padding: 0 6px;
+  border-radius: 999px; background: var(--iv-primary); color: #fff;
+  font-size: 12px; display: inline-flex; align-items: center; justify-content: center;
+}
+
+.iv-panel {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+  gap: 12px 16px;
+  padding: 14px;
+  border: 1px solid var(--iv-border);
+  border-radius: 12px;
+  background: var(--iv-bg);
+}
+.iv-field { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.iv-field > span { font-size: 12px; font-weight: 600; letter-spacing: .02em; color: var(--iv-muted); text-transform: uppercase; }
+.iv-field-wide { grid-column: span 2; }
+
+.iv-field select,
+.iv-field input,
+.iv-inline input {
+  width: 100%;
+  min-height: 44px;
+  padding: 0 10px;
+  border: 1px solid var(--iv-border);
+  border-radius: 8px;
+  background: #fff;
+  color: var(--iv-text);
+  font: 400 14px/1.2 inherit;
+}
+.iv-field input:disabled { background: #f3f4f6; cursor: not-allowed; }
+.iv-filters :focus-visible { outline: 2px solid var(--iv-primary); outline-offset: 2px; }
+
+.iv-range { display: flex; align-items: center; gap: 8px; }
+.iv-range i { color: var(--iv-muted); font-style: normal; }
+.iv-range select { flex: 1.2; }
+.iv-range input { flex: 1; min-width: 0; }
+
+.iv-seg { display: flex; flex-wrap: wrap; gap: 6px; }
+.iv-seg button {
+  min-height: 44px; padding: 0 14px;
+  border: 1px solid var(--iv-border); border-radius: 999px;
+  background: #fff; color: var(--iv-text);
+  font: 500 14px/1 inherit; cursor: pointer;
+}
+.iv-seg button.is-active { background: var(--iv-primary); border-color: var(--iv-primary); color: #fff; }
+
+.iv-inline { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; font-size: 13px; color: var(--iv-muted); }
+.iv-inline input { width: 84px; }
+.iv-warn { color: var(--iv-danger); font-size: 12px; }
+
+/* Resumen y chips */
+.iv-chips { margin: 8px 0 12px; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.iv-chip {
+  display: inline-flex; align-items: center; gap: 4px;
+  padding: 4px 4px 4px 12px; border-radius: 999px;
+  background: var(--iv-primary-soft, #e8f0fe); color: #1d4ed8; font-size: 13px;
+}
+.iv-chip button {
+  width: 28px; height: 28px; border: 0; border-radius: 50%;
+  background: transparent; color: inherit; font-size: 18px; line-height: 1; cursor: pointer;
+}
+.iv-chip button:hover { background: rgba(37, 99, 235, .15); }
+.iv-clear {
+  min-height: 44px; padding: 0 14px; border: 1px solid #d9dee7; border-radius: 999px;
+  background: #fff; color: #b91c1c; font: 600 13px/1 inherit; cursor: pointer;
+}
+
+
+/* Casilla "mostrar stock 0" */
+.iv-check { display: flex; align-items: center; gap: 10px; min-height: 44px; font-size: 14px; color: var(--iv-text); grid-column: 1 / -1; cursor: pointer; }
+.iv-check input { width: 20px; height: 20px; min-height: 0; }
+
+/* Paginación */
+.iv-pagination { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 6px; margin: 16px 0; }
+.iv-pagination button {
+  min-width: 44px; min-height: 44px; padding: 0 12px;
+  border: 1px solid #d9dee7; border-radius: 8px; background: #fff; color: #1f2937;
+  font: 500 14px/1 inherit; cursor: pointer;
+}
+.iv-pagination button.active { background: #2563eb; border-color: #2563eb; color: #fff; }
+.iv-pagination button:disabled { opacity: .45; cursor: not-allowed; }
+.iv-gap { padding: 0 6px; color: #5b6678; }
+
+/* Tablet y celular: los filtros se pliegan */
+@media (max-width: 768px) {
+  .iv-toggle { display: inline-flex; }
+  .iv-panel { display: none; margin-top: 8px; grid-template-columns: 1fr; }
+  .iv-panel.is-open { display: grid; }
+  .iv-field-wide { grid-column: auto; }
+}
