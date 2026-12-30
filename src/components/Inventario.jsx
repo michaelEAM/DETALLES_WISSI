@@ -4,6 +4,7 @@ import './Inventario.css';
 import './inventario-filters.css'; // ➕ NUEVO: estilos de filtros (archivo aparte, no toca Inventario.css)
 import { ajustarInventarioFisico } from '../services/SupabaseService';
 import * as XLSX from 'xlsx';
+import { Html5QrcodeScanner } from 'html5-qrcode';
 
 /* ============================================================
    IMAGEN POR DEFECTO
@@ -105,6 +106,8 @@ function Inventario() {
 
     const [productos, setProductos] = useState([]);
     const [busqueda, setBusqueda] = useState('');
+    const [modoBusqueda, setModoBusqueda] = useState('producto'); // 'producto' | 'codigo'
+    const [mostrarEscaner, setMostrarEscaner] = useState(false);
     const [ubicacion, setUbicacion] = useState('bodega');
 
     const [cantidadesFisicas, setCantidadesFisicas] = useState({});
@@ -122,6 +125,48 @@ function Inventario() {
 
     const setF = (cambios) =>
         setFiltros((f) => ({ ...f, ...cambios }));
+
+
+    /* ============================================================
+       ESCÁNER: se enciende al abrirlo y se apaga al cerrarlo
+    ============================================================ */
+
+    useEffect(() => {
+
+        if (!mostrarEscaner) return;
+
+        let escaner = null;
+
+        const espera = setTimeout(() => {
+
+            if (!document.getElementById('lector-inventario')) return;
+
+            escaner = new Html5QrcodeScanner(
+                'lector-inventario',
+                { fps: 10, qrbox: 250 }
+            );
+
+            escaner.render(
+                (textoLeido) => {
+                    setBusqueda(textoLeido);
+                    setModoBusqueda('codigo');
+                    setMostrarEscaner(false);
+                },
+                () => { /* se ignoran los intentos de lectura fallidos */ }
+            );
+
+        }, 100);
+
+        return () => {
+            clearTimeout(espera);
+            if (escaner) {
+                escaner.clear().catch((err) =>
+                    console.warn('No se pudo cerrar el escáner:', err)
+                );
+            }
+        };
+
+    }, [mostrarEscaner]);
 
 
     /* ============================================================
@@ -592,10 +637,15 @@ function Inventario() {
 
     const productosFiltrados = useMemo(() => {
 
+        const codigoBuscado =
+            modoBusqueda === 'codigo'
+                ? busqueda.trim().toLowerCase()
+                : '';
+
         const tokens =
-            normalizarTexto(busqueda)
-                .split(' ')
-                .filter(Boolean);
+            modoBusqueda === 'producto'
+                ? normalizarTexto(busqueda).split(' ').filter(Boolean)
+                : [];
 
         const min = filtros.precioMin === '' ? null : Number(filtros.precioMin);
         const max = filtros.precioMax === '' ? null : Number(filtros.precioMax);
@@ -622,6 +672,15 @@ function Inventario() {
                 return false;
             }
 
+            /* BÚSQUEDA POR CÓDIGO (exacta) */
+
+            if (
+                codigoBuscado &&
+                String(p.code || '').trim().toLowerCase() !== codigoBuscado
+            ) {
+                return false;
+            }
+
             const stockSistema = obtenerStockSistema(p);
 
             /* UBICACIÓN: por defecto solo productos con stock en esa ubicación.
@@ -630,6 +689,7 @@ function Inventario() {
             if (
                 stockSistema <= 0 &&
                 !filtros.mostrarSinStock &&
+                !codigoBuscado && // al buscar un código se muestra aunque tenga 0
                 filtroEstado !== 'sin-stock'
             ) {
                 return false;
@@ -730,6 +790,7 @@ function Inventario() {
     }, [
         indice,
         busqueda,
+        modoBusqueda,
         ubicacion,
         cantidadesFisicas,
         filtroEstado,
@@ -740,13 +801,13 @@ function Inventario() {
 
     useEffect(() => {
         setPaginaActual(1);
-    }, [busqueda, ubicacion, filtroEstado, filtros]);
+    }, [busqueda, modoBusqueda, ubicacion, filtroEstado, filtros]);
 
     /* Chips de filtros activos */
 
     const chips = [];
 
-    if (busqueda.trim()) chips.push({ id: 'busqueda', label: `Búsqueda: "${busqueda.trim()}"` });
+    if (busqueda.trim()) chips.push({ id: 'busqueda', label: `${modoBusqueda === 'codigo' ? 'Código' : 'Búsqueda'}: "${busqueda.trim()}"` });
 
     if (filtroEstado !== 'todos') {
         const nombres = {
@@ -1433,6 +1494,41 @@ function Inventario() {
 
             <div className="inventario-tools">
 
+                <div className="inventario-filters">
+
+                    <button
+                        type="button"
+                        className={
+                            modoBusqueda === 'producto'
+                                ? 'filter-button active'
+                                : 'filter-button'
+                        }
+                        onClick={() => setModoBusqueda('producto')}
+                    >
+                        🔍 Producto
+                    </button>
+
+                    <button
+                        type="button"
+                        className={
+                            modoBusqueda === 'codigo'
+                                ? 'filter-button active'
+                                : 'filter-button'
+                        }
+                        onClick={() => setModoBusqueda('codigo')}
+                    >
+                        🔢 Código
+                    </button>
+
+                    <button
+                        type="button"
+                        className="button-secondary"
+                        onClick={() => setMostrarEscaner((v) => !v)}
+                    >
+                        {mostrarEscaner ? '✖ Cerrar escáner' : '📷 Escanear'}
+                    </button>
+
+                </div>
 
                 <div className="inventario-search">
 
@@ -1450,7 +1546,11 @@ function Inventario() {
                                 e.target.value
                             )
                         }
-                        placeholder="Buscar por nombre, descripción o código..."
+                        placeholder={
+                            modoBusqueda === 'codigo'
+                                ? 'Escanear o escribir código...'
+                                : 'Buscar por nombre, descripción o código...'
+                        }
                     />
 
 
@@ -1562,6 +1662,9 @@ function Inventario() {
                 </div>
 
             </div>
+
+
+            {mostrarEscaner && <div id="lector-inventario"></div>}
 
 
             {/* ======================================================

@@ -474,22 +474,15 @@ export default function CategoryDetail({ categories, products, onAddProduct, onU
 
 
 
-    const productData = {
-
-      codigo: p.code.trim(),
-
-      nombre: p.name.trim(),
-
-      descripcion: p.description.trim() || '',
-
-      precio: p.price || '',
-
-      stock: p.stock || '',
-
-      category_id: category.id
-
-    };
-
+const productData = {
+  codigo: p.code.trim(),
+  nombre: p.name.trim(),
+  descripcion: p.description.trim() || '',
+  precio: p.price || '',
+  stock: p.stock ?? '',        // ?? en vez de ||
+  proveedor: p.proveedor,      // ➕
+  category_id: category.id
+};
 
 
     formData.append("producto", JSON.stringify(productData));

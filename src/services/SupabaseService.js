@@ -240,21 +240,22 @@ export async function createProduct(productData, file) {
   console.log('stock recibido:', productData.stock);
   console.log('stockInicial:', stockInicial);
 
-  const { data, error } = await supabase
-    .from('products')
-    .insert([{
-      name: productData.nombre,
-      code: uniqueCode,
-      description: productData.descripcion || '',
-      price: Number(productData.precio) || 0,
-      stock: stockInicial,
-      stock_bodega: stockInicial,
-      stock_tienda: 0,
-      category_id: productData.category_id,
-      image_url: imageUrl
-    }])
-    .select('id, name, code, description, price, stock, stock_bodega, stock_tienda, category_id, image_url, created_at')
-    .single()
+const { data, error } = await supabase
+  .from('products')
+  .insert([{
+    name: productData.nombre,
+    code: uniqueCode,
+    description: productData.descripcion || '',
+    price: Number(productData.precio) || 0,
+    stock: stockInicial,
+    stock_bodega: stockInicial,
+    stock_tienda: 0,
+    category_id: productData.category_id,
+    proveedor: productData.proveedor?.trim() || null, // ➕
+    image_url: imageUrl
+  }])
+  .select('id, name, code, description, price, stock, stock_bodega, stock_tienda, category_id, proveedor, image_url, created_at') // ➕
+  .single()
 
   if (error) throw new Error(`Create product failed: ${error.message}`)
 
@@ -284,23 +285,44 @@ export async function createProduct(productData, file) {
 }
 
 export async function updateProduct(id, productData) {
-  const stockNuevo = Number(productData.stock) || 0;
+  // 1. Leer el stock actual
+  const { data: actual, error: fetchError } = await supabase
+    .from('products')
+    .select('stock_bodega, stock_tienda')
+    .eq('id', id)
+    .single();
 
-  console.log('========== UPDATE PRODUCT ==========');
-  console.log('ID:', id);
-  console.log('Datos:', productData);
+  if (fetchError) {
+    throw new Error(`Update product failed: ${fetchError.message}`);
+  }
+
+  // 2. Si el formulario no envía cantidad, se conserva la de bodega
+  const enviado = productData.stock;
+  const stockBodega =
+    enviado === undefined || enviado === null || enviado === ''
+      ? Number(actual.stock_bodega) || 0
+      : Number(enviado);
+
+  if (!Number.isFinite(stockBodega) || stockBodega < 0) {
+    throw new Error('La cantidad en bodega no es válida');
+  }
+
+  const stockTienda = Number(actual.stock_tienda) || 0;
 
   const updateData = {
     name: productData.nombre,
     code: productData.codigo,
     description: productData.descripcion || '',
     price: Number(productData.precio) || 0,
-    stock: stockNuevo,
-    stock_bodega: stockNuevo,
+    stock_bodega: stockBodega,
+    stock: stockBodega + stockTienda, // total = bodega + tienda
     category_id: productData.category_id
   };
 
-  // Solo actualizar imagen si viene una nueva
+  if (productData.proveedor !== undefined) {
+    updateData.proveedor = productData.proveedor?.trim() || null;
+  }
+
   if (productData.image_url) {
     updateData.image_url = productData.image_url;
   }
@@ -316,11 +338,8 @@ export async function updateProduct(id, productData) {
     throw new Error(`Update product failed: ${error.message}`);
   }
 
-  console.log('✅ Producto actualizado:', data);
-
   return data;
 }
-
 
 
 
@@ -424,7 +443,7 @@ async function deleteProductsByCategory(categoryId) {
   if (error) throw error
 }
 
-// 📋 UTILIDADES
+// 📋 UTILIDADES acac agregar las variable nuevas 
 export async function getProductsByCategory(categoryId) {
   const { data, error } = await supabase
     .from('products')
@@ -434,6 +453,7 @@ export async function getProductsByCategory(categoryId) {
   return data
 }
 
+// carga los productos 
 export async function getProducts() {
   const pageSize = 1000;
   const products = [];
@@ -442,8 +462,7 @@ export async function getProducts() {
   while (true) {
     const { data, error } = await supabase
       .from('products')
-      .select('id, name, code, description, price, stock, stock_bodega, stock_tienda, category_id, image_url, created_at')
-      .order('created_at', { ascending: false })
+.select('id, name, code, description, price, stock, stock_bodega, stock_tienda, category_id, proveedor, image_url, created_at')      .order('created_at', { ascending: false })
       .order('id', { ascending: true })
       .range(from, from + pageSize - 1);
 

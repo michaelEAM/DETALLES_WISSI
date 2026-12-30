@@ -60,6 +60,10 @@ const puntaje = (qNormalizado, nombreNormalizado) => {
 const getNombre = p => p.nombre || p.name || '';
 const getPrecio = p => Number(p.precio || p.price || 0);
 const getCategoriaId = p => String(p.category_id ?? p.id_categoria ?? p.category ?? '');
+const getProveedor = p => String(p.proveedor ?? '').trim();
+// "Alpina", "ALPINA " y "alpina" cuentan como el mismo proveedor
+const claveProveedor = p => normalizarTexto(getProveedor(p));
+const SIN_PROVEEDOR = '__sin__';
 
 const getStock = (p, ubicacion) => {
   const bodega = p.stock_bodega !== undefined ? Number(p.stock_bodega) || 0 : Number(p.cantidad || p.stock || 0);
@@ -105,6 +109,7 @@ const OPERADORES = [
 
 const FILTROS_INICIALES = {
   categoria: '',
+  proveedor: '',
   precioMin: '',
   precioMax: '',
   stockEstado: 'todos',
@@ -211,7 +216,16 @@ const ProductList = memo(function ProductList({ products = [], categories = [] }
   // ➕ NUEVO: datos derivados (useMemo = solo se recalculan cuando cambian sus datos,
   // no cada vez que aparece el mensaje del carrito o se abre el modal)
   // ============================================================
-  const baseProducts = modoAbastecer ? abastecer : products;
+  // En "Por llevar", cada fila de la vista se completa con los datos del catálogo
+  // (descripción, código, proveedor, categoría, imagen), por si la vista no los trae
+  const baseProducts = useMemo(() => {
+    if (!modoAbastecer) return products;
+    const porId = new Map((products || []).map(p => [String(p.id), p]));
+    return abastecer.map(fila => {
+      const datosVista = Object.fromEntries(Object.entries(fila).filter(([, v]) => v !== null));
+      return { ...porId.get(String(fila.id)), ...datosVista };
+    });
+  }, [modoAbastecer, abastecer, products]);
 
   // Texto normalizado una sola vez por producto (antes se recalculaba en cada tecla)
   const indice = useMemo(
@@ -219,7 +233,7 @@ const ProductList = memo(function ProductList({ products = [], categories = [] }
       (baseProducts || []).map(p => {
         const nombre = getNombre(p);
         const texto = normalizarTexto(
-          `${nombre} ${p.descripcion || p.description || ''} ${p.codigo || p.code || ''} ${p.precio || p.price || ''}`
+          `${nombre} ${p.descripcion || p.description || ''} ${p.codigo || p.code || ''} ${p.precio || p.price || ''} ${getProveedor(p)}`
         );
         return {
           p,
@@ -232,13 +246,6 @@ const ProductList = memo(function ProductList({ products = [], categories = [] }
       }),
     [baseProducts]
   );
-
-  // Categoría de cada producto del catálogo (por si la vista "por llevar" no trae category_id)
-  const catPorProducto = useMemo(() => {
-    const m = new Map();
-    (products || []).forEach(p => m.set(String(p.id), getCategoriaId(p)));
-    return m;
-  }, [products]);
 
   const conteoCategorias = useMemo(() => {
     const m = new Map();
@@ -254,8 +261,21 @@ const ProductList = memo(function ProductList({ products = [], categories = [] }
     [categories]
   );
 
-  const { categoria, precioMin, precioMax, stockEstado, umbral, ubicacion, cantOp, cantVal, orden } = filtros;
-  const q = modoAbastecer ? '' : debouncedQuery.trim();
+  // Proveedores que existen en el catálogo, con su conteo
+  const proveedores = useMemo(() => {
+    const m = new Map();
+    (products || []).forEach(p => {
+      const clave = claveProveedor(p);
+      if (!clave) return;
+      const actual = m.get(clave) || { clave, nombre: getProveedor(p), total: 0 };
+      actual.total += 1;
+      m.set(clave, actual);
+    });
+    return [...m.values()].sort((a, b) => a.nombre.localeCompare(b.nombre, 'es'));
+  }, [products]);
+
+  const { categoria, proveedor, precioMin, precioMax, stockEstado, umbral, ubicacion, cantOp, cantVal, orden } = filtros;
+  const q = debouncedQuery.trim();
 
   const filtered = useMemo(() => {
     const tokens = normalizarTexto(q).split(' ').filter(Boolean);
@@ -279,8 +299,13 @@ const ProductList = memo(function ProductList({ products = [], categories = [] }
 
       // 2) Categoría
       if (categoria) {
-        const cat = getCategoriaId(p) || catPorProducto.get(String(p.id)) || '';
-        if (cat !== categoria) return false;
+        if (getCategoriaId(p) !== categoria) return false;
+      }
+
+      // Proveedor
+      if (proveedor) {
+        const clave = claveProveedor(p);
+        if (proveedor === SIN_PROVEEDOR ? clave !== '' : clave !== proveedor) return false;
       }
 
       // 3) Rango de precio
@@ -315,8 +340,8 @@ const ProductList = memo(function ProductList({ products = [], categories = [] }
 
     return res.map(i => i.p);
   }, [
-    indice, q, queryMode, categoria, precioMin, precioMax, stockEstado,
-    umbral, ubicacion, cantOp, cantVal, orden, catPorProducto,
+    indice, q, queryMode, categoria, proveedor, precioMin, precioMax, stockEstado,
+    umbral, ubicacion, cantOp, cantVal, orden,
   ]);
 
   // ➕ NUEVO: chips de filtros activos
@@ -325,9 +350,15 @@ const ProductList = memo(function ProductList({ products = [], categories = [] }
     [categories, categoria]
   );
 
+  const nombreProveedor =
+    proveedor === SIN_PROVEEDOR
+      ? 'Sin proveedor'
+      : proveedores.find(pr => pr.clave === proveedor)?.nombre || proveedor;
+
   const chips = [];
-  if (query.trim() && !modoAbastecer) chips.push({ id: 'q', label: `Búsqueda: "${query.trim()}"` });
+  if (query.trim()) chips.push({ id: 'q', label: `Búsqueda: "${query.trim()}"` });
   if (categoria) chips.push({ id: 'categoria', label: `Categoría: ${nombreCategoria}` });
+  if (proveedor) chips.push({ id: 'proveedor', label: `Proveedor: ${nombreProveedor}` });
   if (precioMin !== '' || precioMax !== '')
     chips.push({ id: 'precio', label: `Precio: ${precioMin !== '' ? '$' + precioMin : 'sin mínimo'} – ${precioMax !== '' ? '$' + precioMax : 'sin máximo'}` });
   if (stockEstado !== 'todos') {
@@ -344,6 +375,7 @@ const ProductList = memo(function ProductList({ products = [], categories = [] }
   function quitarChip(id) {
     if (id === 'q') { setQuery(''); setDebouncedQuery(''); }
     if (id === 'categoria') setF({ categoria: '' });
+    if (id === 'proveedor') setF({ proveedor: '' });
     if (id === 'precio') setF({ precioMin: '', precioMax: '' });
     if (id === 'stockEstado') setF({ stockEstado: 'todos' });
     if (id === 'cant') setF({ cantOp: '', cantVal: '' });
@@ -461,7 +493,7 @@ const ProductList = memo(function ProductList({ products = [], categories = [] }
 
           <button
             className={`tab ${modoAbastecer ? 'active' : ''}`}
-            onClick={() => setModoAbastecer(true)}
+            onClick={() => { setModoAbastecer(true); setQueryMode('producto'); }}
           >
             🚚 <strong>Por llevar</strong>
           </button>
@@ -469,30 +501,28 @@ const ProductList = memo(function ProductList({ products = [], categories = [] }
 
         <div className="tab-underline"></div>
 
-        {/* El buscador solo se muestra fuera del modo abastecer */}
-        {!modoAbastecer && (
-          <div className="search-bar">
-            <input
-              className="search-input"
-              type="search"
-              value={query}
-              onChange={e => setQuery(e.target.value)}
-              onKeyDown={e => { if (e.key === 'Enter') setDebouncedQuery(query); }}
-              aria-label={queryMode === 'producto' ? 'Buscar producto' : 'Buscar por código'}
-              placeholder={
-                queryMode === 'producto'
-                  ? 'Buscar por nombre, descripción o código...'
-                  : 'Escanear o escribir código...'
-              }
-            />
-            <button
-              className="btn-scan"
-              onClick={handleScanClick}
-            >
-              📷 Escanear
-            </button>
-          </div>
-        )}
+        {/* Buscador y escáner (también en "Por llevar") */}
+        <div className="search-bar">
+          <input
+            className="search-input"
+            type="search"
+            value={query}
+            onChange={e => setQuery(e.target.value)}
+            onKeyDown={e => { if (e.key === 'Enter') setDebouncedQuery(query); }}
+            aria-label={queryMode === 'producto' ? 'Buscar producto' : 'Buscar por código'}
+            placeholder={
+              queryMode === 'producto'
+                ? 'Buscar por nombre, descripción o código...'
+                : 'Escanear o escribir código...'
+            }
+          />
+          <button
+            className="btn-scan"
+            onClick={handleScanClick}
+          >
+            📷 Escanear
+          </button>
+        </div>
 
         {/* ➕ NUEVO: panel de filtros */}
         <div className="pf-filters">
@@ -517,6 +547,19 @@ const ProductList = memo(function ProductList({ products = [], categories = [] }
                     {c.name} ({conteoCategorias.get(String(c.id)) || 0})
                   </option>
                 ))}
+              </select>
+            </label>
+
+            <label className="pf-field">
+              <span>Proveedor</span>
+              <select value={proveedor} onChange={e => setF({ proveedor: e.target.value })}>
+                <option value="">Todos los proveedores</option>
+                {proveedores.map(pr => (
+                  <option key={pr.clave} value={pr.clave}>
+                    {pr.nombre} ({pr.total})
+                  </option>
+                ))}
+                <option value={SIN_PROVEEDOR}>Sin proveedor</option>
               </select>
             </label>
 
@@ -608,7 +651,7 @@ const ProductList = memo(function ProductList({ products = [], categories = [] }
         <div className="pf-summary">
           <div className="search-count" aria-live="polite">
             {modoAbastecer
-              ? `Productos por llevar a la tienda: ${filtered.length}`
+              ? `Productos por llevar a la tienda: ${filtered.length}${filtered.length !== baseProducts.length ? ` de ${baseProducts.length}` : ''}`
               : filtered.length === 0
                 ? 'Sin resultados'
                 : `Mostrando ${desde}–${hasta} de ${filtered.length} productos${filtered.length !== baseProducts.length ? ` (catálogo: ${baseProducts.length})` : ''}`}
@@ -630,7 +673,7 @@ const ProductList = memo(function ProductList({ products = [], categories = [] }
         </div>
 
         {/* 🔹 Escáner */}
-        {showScanner && !modoAbastecer && <div id="reader" style={{ marginTop: "20px" }}></div>}
+        {showScanner && <div id="reader" style={{ marginTop: "20px" }}></div>}
       </div >
 
       {/* Mensajes del modo abastecer */}
@@ -706,6 +749,8 @@ const ProductList = memo(function ProductList({ products = [], categories = [] }
                     </span>
                   )}
                   <span><strong>Categoría:</strong> {categories.find(c => c.id === product.category_id)?.name || categories.find(c => c.id === product.id_categoria)?.name || categories.find(c => c.id === product.category)?.name || product.category_id || 'N/A'}</span>
+
+                 
 
                   {/* Solo aparece en modo "Por llevar" */}
                   {modoAbastecer && (
